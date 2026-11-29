@@ -63,17 +63,105 @@
     }
   }
 
+  function renderCard(s) {
+    const bull = s.side === "LONG";
+    const dir = bull ? "LONG" : "SHORT";
+    const base = (s.symbol || "UNKNOWN").replace("USDT", "");
+    const avatar = window.cdFormat?.avatar ? window.cdFormat.avatar(base) : "📖";
+    const timeText = ago(s.candle_close_time || s.scanned_at);
+    const vol = s.volume_surge || 1.0;
+    const riskText = s.risk_pct ? ` · ${s.risk_pct}%` : "";
+
+    return `
+      <article class="cd-fr-card ${bull ? "is-bull" : "is-bear"}" data-base="${esc(base)}">
+        <div class="cd-fr-head">
+          <span class="cd-fr-avatar">${avatar}</span>
+          <div class="cd-fr-id">
+            <strong>${esc(base)}<span>/USDT</span></strong>
+            <small>${esc(s.category || "Chart Pattern")} · ${esc(s.interval || currentTimeframe)}</small>
+          </div>
+          <div class="cd-fr-px">
+            <b>${money(s.current_price || s.entry)}</b>
+            <small class="${bull ? "cd-up" : "cd-down"}">${bull ? "▲ BULLISH" : "▼ BEARISH"}</small>
+          </div>
+        </div>
+
+        <div class="cd-fr-tags">
+          <span class="cd-fr-pill">${bull ? "🟢" : "🔴"} ${dir} · ${esc(s.setup_name || "Pattern")}</span>
+          <span class="cd-fr-tag cd-tag-purple">🎯 ${esc(s.target_rule || "Measured Move H")}</span>
+          <span class="cd-fr-tag cd-tag-amber">🔥 ${vol}x Vol</span>
+          <span class="cd-fr-tag" style="margin-left:auto; font-weight:700; color:var(--text, #fff); background:rgba(255,255,255,0.08);">🕒 ${esc(timeText)}</span>
+        </div>
+
+        <div class="cd-fr-levels">
+          <div>
+            <span>Closed Entry</span>
+            <b style="color:var(--text, #fff)">${money(s.entry)}</b>
+            <em class="${bull ? "cd-up" : "cd-down"}">Triggered</em>
+          </div>
+          <div>
+            <span>Stop${esc(riskText)}</span>
+            <b class="cd-down">${money(s.stop_loss)}</b>
+            <em class="cd-down">Invalidation</em>
+          </div>
+          <div>
+            <span>T1 · ${esc(s.rr_1 || "1:1.6")}</span>
+            <b class="cd-up">${money(s.target_1)}</b>
+            <em class="cd-up">T2: ${money(s.target_2)}</em>
+          </div>
+          <div>
+            <span>T2 · ${esc(s.rr_2 || "1:2.6")}</span>
+            <b class="cd-up">${money(s.target_2)}</b>
+            <em class="cd-up">Measured Move</em>
+          </div>
+        </div>
+
+        <div class="cd-fr-summary">
+          <p><strong>Rationale:</strong> ${esc(s.summary || "")} · <em>Formula: ${esc(s.target_rule || "")}</em></p>
+        </div>
+
+        <div class="cd-fr-actions">
+          <button type="button" class="cd-fr-ticket ${bull ? "is-buy" : "is-sell"}"
+            data-tn-ticket="${esc(base)}"
+            data-tn-side="${bull ? "BUY" : "SELL"}"
+            data-tn-stop="${esc(s.stop_loss)}"
+            data-tn-target="${esc(s.target_1)}">
+            ⚡ Open Paper Ticket · ${bull ? "Buy" : "Sell"}
+          </button>
+          <button type="button" class="cd-fr-analysis" data-tn-coin="${esc(base)}">
+            📊 Analysis
+          </button>
+        </div>
+      </article>
+    `;
+  }
+
   function render() {
-    if (scanning) {
-      meta.innerHTML = `<span class="cd-fr-spin-inline">⏳</span> Scanning 50 Binance pairs for Traders Notes patterns (${esc(currentTimeframe)})…`;
-      results.innerHTML = `<div class="cd-focus-empty"><strong>Scanning Market…</strong><p>Calculating 40+ classical chart patterns, Wolfe Waves, Harmonics, and SK Fibonacci extensions.</p></div>`;
+    if (scanning && !data) {
+      meta.textContent = `Scanning 50 liquid Binance pairs on closed ${currentTimeframe} candles…`;
+      results.innerHTML = `
+        <div class="cd-focus-empty">
+          <div class="cd-smartmtf-spinner" style="margin: 0 auto 12px auto;"></div>
+          <strong>Scanning Traders Notes Patterns (${currentTimeframe})</strong>
+          <p>Analyzing 40+ classical patterns, Wolfe Waves, Harmonics, and SK Fibonacci measured move targets…</p>
+        </div>
+      `;
       return;
     }
+
     if (error) {
-      meta.textContent = "Scanner encountered an issue.";
-      results.innerHTML = `<div class="cd-focus-empty"><strong style="color:var(--red,#ef4444);">Access Error</strong><p>${esc(error)}</p></div>`;
+      meta.textContent = "Scan unavailable";
+      results.innerHTML = `
+        <div class="cd-focus-empty" style="border-color: rgba(239, 68, 68, 0.4);">
+          <strong style="color: #ef4444;">Traders Notes Notice</strong>
+          <p>${esc(error)}</p>
+          <button type="button" class="cd-fr-ticket is-buy" id="cdTradersNotesRetry" style="margin-top:12px; display:inline-block; padding: 6px 14px;">↻ Retry Scan</button>
+        </div>
+      `;
+      document.getElementById("cdTradersNotesRetry")?.addEventListener("click", () => load(true));
       return;
     }
+
     if (!data || !Array.isArray(data.setups)) {
       meta.textContent = "No scan data loaded yet.";
       results.innerHTML = `<div class="cd-focus-empty"><strong>No Data</strong><p>Tap refresh to scan Binance pairs.</p></div>`;
@@ -95,206 +183,162 @@
     meta.textContent = `${all.length} pattern setups identified across 50 coins (${tfLabel})${ageStr}.`;
 
     if (!list.length) {
-      results.innerHTML = `<div class="cd-focus-empty">
-        <strong>No Active Formations Right Now (${tfLabel})</strong>
-        <p>Traders Notes triggers strictly on closed candle breakouts and harmonic PRZ confirmation. Checking live market every 60s.</p>
-      </div>`;
+      results.innerHTML = `
+        <div class="cd-focus-empty">
+          <strong>No Active Formations Right Now (${tfLabel})</strong>
+          <p>Traders Notes triggers strictly on closed candle breakouts and harmonic PRZ confirmation. Checking live market every 60s.</p>
+        </div>
+      `;
       return;
     }
 
-    results.innerHTML = list.map((item) => {
-      const isLong = item.side === "LONG";
-      const sideClass = isLong ? "is-bull" : "is-bear";
-      const sideText = isLong ? "BUY" : "SELL";
-      const sidePill = isLong ? "🟢 BUY" : "🔴 SELL";
-      const sym = esc(item.symbol || "--");
-      const base = sym.replace("USDT", "");
-      const setup = esc(item.setup_name || "Pattern");
-      const cat = esc(item.category || "Chart Pattern");
-      const targetRule = esc(item.target_rule || "Measured Move H");
-      const price = money(item.current_price);
-      const entry = money(item.entry);
-      const sl = money(item.stop_loss);
-      const t1 = money(item.target_1);
-      const t2 = money(item.target_2);
-      const rr1 = esc(item.rr_1 || "1:1.6");
-      const rr2 = esc(item.rr_2 || "1:2.6");
-      const riskPct = item.risk_pct ? `${item.risk_pct}%` : "--";
-      const vol = item.volume_surge ? `${item.volume_surge}x` : "1.0x";
-      const summary = esc(item.summary || "");
-      const tfBadge = esc(item.interval || currentTimeframe);
-      const timeStr = ago(item.candle_close_time || item.scanned_at);
-
-      return `
-        <article class="cd-fr-card ${sideClass}" data-symbol="${sym}">
-          <header class="cd-fr-head">
-            <div class="cd-fr-avatar">${base.slice(0, 3)}</div>
-            <div class="cd-fr-title">
-              <div class="cd-fr-title-row">
-                <span class="cd-fr-symbol">${base}</span>
-                <span class="cd-fr-sym-sub">/USDT</span>
-                <span class="cd-fr-pill ${sideClass}">${sidePill}</span>
-                <span class="cd-fr-tf-badge">${tfBadge}</span>
-                <span class="cd-fr-time">${timeStr}</span>
-              </div>
-              <div class="cd-fr-setup-desc">
-                <strong>${setup}</strong> · <span style="color:var(--text-muted,#94a3b8);">${cat}</span>
-              </div>
-            </div>
-            <div class="cd-fr-price-col">
-              <span class="cd-fr-price">${price}</span>
-              <span class="cd-fr-vol">Vol ${vol}</span>
-            </div>
-          </header>
-
-          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; padding:6px 10px; font-size:11px; display:flex; align-items:center; justify-content:space-between; gap:6px;">
-            <span style="color:#f59e0b; font-weight:700;">🎯 Target Formula:</span>
-            <span style="color:var(--text-muted,#cbd5e1);">${targetRule}</span>
-          </div>
-
-          <div class="cd-fr-levels">
-            <div class="cd-fr-lvl">
-              <small>Entry</small>
-              <strong>${entry}</strong>
-            </div>
-            <div class="cd-fr-lvl is-sl">
-              <small>Stop Loss (${riskPct})</small>
-              <strong>${sl}</strong>
-            </div>
-            <div class="cd-fr-lvl is-tp">
-              <small>Target 1 (${rr1})</small>
-              <strong>${t1}</strong>
-            </div>
-            <div class="cd-fr-lvl is-tp">
-              <small>Target 2 (${rr2})</small>
-              <strong>${t2}</strong>
-            </div>
-          </div>
-
-          <div class="cd-fr-details">
-            <div class="cd-fr-detail-row">
-              <span class="cd-fr-lbl">Execution Note</span>
-              <span class="cd-fr-val">${summary}</span>
-            </div>
-          </div>
-
-          <footer class="cd-fr-actions">
-            <button type="button" class="cd-fr-ticket ${isLong ? "is-buy" : "is-sell"}" data-action="paper-ticket" data-side="${sideText}" data-symbol="${sym}" data-entry="${item.entry || ""}" data-sl="${item.stop_loss || ""}" data-tp="${item.target_1 || ""}">
-              ${sideText === "BUY" ? "🟢 Paper BUY" : "🔴 Paper SELL"}
-            </button>
-            <button type="button" class="cd-fr-analysis" data-action="open-analysis" data-symbol="${sym}">
-              <span>📊 Analysis</span>
-            </button>
-          </footer>
-        </article>
-      `;
-    }).join("");
+    results.innerHTML = list.map((item) => renderCard(item)).join("");
   }
 
   async function load(fresh = false) {
     if (scanning) return;
     scanning = true;
     error = "";
-    refreshBtn?.classList.add("is-spinning");
-    render();
+    overlay.classList.add("is-loading");
+    if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.classList.add("is-spinning");
+    }
+
+    if (!data) {
+      render();
+    } else {
+      meta.innerHTML = `<span style="color:#38bdf8; font-weight:600;">⚡ Scanning 50 pairs for closed-candle Traders Notes patterns (${currentTimeframe})…</span>`;
+    }
+
     try {
-      data = await fetchScan(fresh);
+      const [res] = await Promise.all([
+        fetchScan(fresh),
+        fresh ? sleep(600) : Promise.resolve(),
+      ]);
+      data = res;
+      error = "";
       loadedAt = Date.now();
-    } catch (err) {
-      error = err.message || "Failed to load Traders Notes setups.";
+    } catch (e) {
+      const msg = e.status === 401 || e.status === 403
+        ? "Owner session required (amitkmrai21@gmail.com)."
+        : (e.message || "Could not load Traders Notes setups.");
+      if (!data) error = msg;
     } finally {
       scanning = false;
-      refreshBtn?.classList.remove("is-spinning");
+      overlay.classList.remove("is-loading");
+      if (refreshBtn) {
+        refreshBtn.disabled = false;
+        refreshBtn.classList.remove("is-spinning");
+      }
       render();
     }
-  }
-
-  function ensureLoaded() {
-    const isStale = Date.now() - loadedAt > STALE_MS;
-    if (!data || isStale) load(false);
-    else render();
   }
 
   // Category filter tabs
   document.getElementById("cdTradersNotesTabs")?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-tn-filter]");
     if (!btn) return;
-    document.querySelectorAll("#cdTradersNotesTabs .cd-pill").forEach((b) => b.classList.remove("is-active"));
-    btn.classList.add("is-active");
-    filterTab = btn.dataset.tnFilter || "all";
+    const f = btn.dataset.tnFilter || "all";
+    if (f === filterTab) return;
+    filterTab = f;
+    document.querySelectorAll("#cdTradersNotesTabs button[data-tn-filter]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.tnFilter === filterTab);
+    });
     render();
   });
 
-  // Timeframe pills
+  // Timeframe selector (5m / 15m / 1h)
   document.getElementById("cdTradersNotesTfTabs")?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-tn-tf]");
     if (!btn) return;
     const newTf = btn.dataset.tnTf;
     if (newTf === currentTimeframe) return;
-    document.querySelectorAll("#cdTradersNotesTfTabs .cd-pill").forEach((b) => b.classList.remove("is-active"));
-    btn.classList.add("is-active");
     currentTimeframe = newTf;
+    document.querySelectorAll("#cdTradersNotesTfTabs button[data-tn-tf]").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.tnTf === currentTimeframe);
+    });
+    data = null;
     load(true);
   });
 
   refreshBtn?.addEventListener("click", () => load(true));
 
   tgBtn?.addEventListener("click", async () => {
-    if (tgBtn.disabled) return;
-    const prev = tgBtn.textContent;
-    tgBtn.disabled = true;
-    tgBtn.textContent = "Sending…";
     try {
+      tgBtn.disabled = true;
+      tgBtn.textContent = "Sending...";
       const bearer = await getToken();
-      const resp = await fetch("/api/owner/telegram-traders-notes/test", {
+      const res = await fetch("/api/owner/telegram-traders-notes/test", {
         headers: { Authorization: `Bearer ${bearer}` },
       });
-      const j = await resp.json().catch(() => ({}));
-      if (resp.ok && j.ok) {
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok) {
         tgBtn.textContent = "Sent ✅";
       } else {
-        alert(j.detail || "Failed to send Telegram test. Verify bot token & chat ID.");
+        alert(json.detail || "Failed to send Telegram test. Verify bot token & chat ID.");
         tgBtn.textContent = "Failed ❌";
       }
-    } catch (err) {
-      alert(err.message || "Network error sending test.");
+    } catch (e) {
+      alert("Error: " + (e.message || "Network issue"));
       tgBtn.textContent = "Error ❌";
     } finally {
       setTimeout(() => {
+        tgBtn.textContent = "📲 Test TG";
         tgBtn.disabled = false;
-        tgBtn.textContent = prev;
       }, 2500);
     }
   });
 
+  // Card click actions: Open Paper Ticket or Analysis (Exact Accuracy Match)
   results.addEventListener("click", (e) => {
-    const btn = e.target.closest("button[data-action]");
-    if (!btn) return;
-    const action = btn.dataset.action;
-    const symbol = btn.dataset.symbol;
-    if (action === "paper-ticket") {
-      const side = btn.dataset.side;
-      const entry = btn.dataset.entry;
-      const sl = btn.dataset.sl;
-      const tp = btn.dataset.tp;
-      if (typeof window.cdOpenPaperTicket === "function") {
-        window.cdOpenPaperTicket({ symbol, side, entry, stopLoss: sl, takeProfit: tp });
+    const ticket = e.target.closest("[data-tn-ticket]");
+    if (ticket) {
+      const base = ticket.dataset.tnTicket;
+      const side = ticket.dataset.tnSide === "SELL" ? "SELL" : "BUY";
+      const stopLoss = Number(ticket.dataset.tnStop);
+      const target = Number(ticket.dataset.tnTarget);
+
+      if (typeof window.cdOpenTicket === "function") {
+        window.cdOpenTicket(base, side, { stopLoss, target });
+      } else if (typeof window.cdOpenPaperTicket === "function") {
+        window.cdOpenPaperTicket({ symbol: base + "USDT", side, stopLoss, takeProfit: target });
       } else {
-        alert(`Order ticket for ${symbol} (${side}): Entry ${entry}, SL ${sl}, TP ${tp}`);
+        alert(`Order ticket for ${base} (${side}): Stop ${stopLoss}, Target ${target}`);
       }
-    } else if (action === "open-analysis") {
-      if (typeof window.cdOpenAnalysisModal === "function") {
-        window.cdOpenAnalysisModal(symbol);
+      return;
+    }
+
+    const analysis = e.target.closest("[data-tn-coin]");
+    if (analysis) {
+      const base = analysis.dataset.tnCoin;
+      if (typeof window.cdOpenSheet === "function") {
+        window.cdOpenSheet(base);
+      } else if (typeof window.cdOpenAnalysisModal === "function") {
+        window.cdOpenAnalysisModal(base + "USDT");
       } else {
-        window.open(`https://www.tradingview.com/chart/?symbol=BINANCE:${symbol}`, "_blank");
+        window.open(`https://www.tradingview.com/chart/?symbol=BINANCE:${base}USDT`, "_blank");
       }
     }
   });
 
-  // Tab Activation Observer
-  let wasActive = false;
+  const active = () => overlay.classList.contains("active") || overlay.classList.contains("is-active");
+  function ensureLoaded() {
+    if (active() && !scanning && (!data || Date.now() - loadedAt > STALE_MS)) {
+      load();
+    }
+  }
+
+  // Auto-refresh every 60s when tab is visible
+  setInterval(() => {
+    if (active() && !document.hidden && !scanning && Date.now() - loadedAt >= 60000) {
+      load(true);
+    }
+  }, 5000);
+
+  let wasActive = active();
   new MutationObserver(() => {
-    const now = overlay.classList.contains("active");
+    const now = active();
     if (now && !wasActive) ensureLoaded();
     wasActive = now;
   }).observe(overlay, { attributes: true, attributeFilter: ["class"] });
