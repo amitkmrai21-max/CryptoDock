@@ -5354,3 +5354,237 @@ def test_trader_telegram(authorization: str = Header(None)):
 
 threading.Thread(target=_trader_setups_scanner_loop, name="trader-setups-scanner", daemon=True).start()
 
+
+# ==============================================================================
+# TRADERS NOTES (tradersnotes.ir) PATTERNS & SIGNALS ENGINE (OWNER ONLY)
+# 40+ Classical/Advanced Patterns, Wolfe Waves, Harmonics, SK Sequenz, SMC/ICT
+# ==============================================================================
+import traders_notes_engine
+
+TRADERS_NOTES_SYMBOLS = ACCURACY_SYMBOLS
+
+_traders_notes_lock = threading.Lock()
+_traders_notes_cache = {
+    "5m": {"data": None, "timestamp": 0.0},
+    "15m": {"data": None, "timestamp": 0.0},
+    "1h": {"data": None, "timestamp": 0.0}
+}
+_traders_notes_alerted = {}  # (symbol, interval) -> float timestamp
+_traders_notes_scanning = False
+_traders_notes_tg_blocked_until = 0
+
+
+def _send_traders_notes_telegram(text: str) -> bool:
+    global _traders_notes_tg_blocked_until
+    now = time.time()
+    if now < _traders_notes_tg_blocked_until:
+        return False
+    _load_env()
+    token = (
+        os.getenv("TELEGRAM_TRADERS_BOT_TOKEN", "").strip()
+        or os.getenv("TELEGRAM_TRADER_BOT_TOKEN", "").strip()
+        or os.getenv("TELEGRAM_ACCURACY_BOT_TOKEN", "").strip()
+    )
+    chat_id = (
+        os.getenv("TELEGRAM_TRADERS_CHAT_ID", "").strip()
+        or os.getenv("TELEGRAM_TRADER_CHAT_ID", "").strip()
+        or os.getenv("TELEGRAM_ACCURACY_CHAT_ID", "").strip()
+    )
+    if not token or not chat_id:
+        return False
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True
+    }
+    try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "User-Agent": "CryptoDockTradersNotes/1.0"}
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status == 200
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            _traders_notes_tg_blocked_until = now + 60
+        return False
+    except Exception:
+        return False
+
+
+def _format_traders_notes_alert(item: dict) -> str:
+    sym = item.get("symbol", "UNKNOWN")
+    base = sym.replace("USDT", "")
+    side = item.get("side", "BUY")
+    setup = item.get("setup_name", "Pattern")
+    cat = item.get("category", "Chart Pattern")
+    target_rule = item.get("target_rule", "Measured Move H")
+    is_long = side == "LONG"
+    side_emoji = "🟢 BUY (LONG)" if is_long else "🔴 SELL (SHORT)"
+    entry = item.get("entry", 0.0)
+    sl = item.get("stop_loss", 0.0)
+    t1 = item.get("target_1", 0.0)
+    t2 = item.get("target_2", 0.0)
+    risk_pct = item.get("risk_pct", 0.0)
+    rr1 = item.get("rr_1", "1:1.6")
+    rr2 = item.get("rr_2", "1:2.6")
+    vol = item.get("volume_surge", 1.0)
+    summary = item.get("summary", "")
+    tf = item.get("interval", "15m")
+
+    risk_str = f" (Risk: {risk_pct}%)" if risk_pct else ""
+
+    return (
+        f"📖 <b>CryptoDock Traders Notes Alert · #{base}/USDT ({tf})</b>\n\n"
+        f"⚡ <b>{side_emoji}</b> — {setup}\n"
+        f"🏷 <i>Category: {cat}</i>\n"
+        f"🎯 <b>Target Formula:</b> {target_rule}\n"
+        f"✅ <b>Closed Candle Breakout / Reversal Confirmed</b>\n\n"
+        f"💵 <b>Entry:</b> ${_format_accuracy_price(entry)}\n"
+        f"🛑 <b>Stop Loss:</b> ${_format_accuracy_price(sl)}{risk_str}\n"
+        f"🎯 <b>Target 1:</b> ${_format_accuracy_price(t1)} ({rr1} R:R)\n"
+        f"🚀 <b>Target 2:</b> ${_format_accuracy_price(t2)} ({rr2} R:R)\n"
+        f"📊 <b>Volume Surge:</b> {vol}x\n\n"
+        f"📝 <i>{summary}</i>\n\n"
+        f"⚠️ <i>Manual execution only. Educational book setup.</i>"
+    )
+
+
+def _traders_notes_run_scan(interval="15m", wait_if_running=False):
+    global _traders_notes_scanning, _traders_notes_cache, _traders_notes_alerted
+    if interval not in ("5m", "15m", "1h"):
+        interval = "15m"
+
+    with _traders_notes_lock:
+        if _traders_notes_scanning:
+            if not wait_if_running:
+                return
+        else:
+            _traders_notes_scanning = True
+
+    if not _traders_notes_scanning and wait_if_running:
+        t_end = time.time() + 15
+        while time.time() < t_end:
+            time.sleep(0.2)
+            with _traders_notes_lock:
+                if not _traders_notes_scanning:
+                    return
+        return
+
+    try:
+        def fetcher(sym, tf, limit=120):
+            return get_klines(sym, tf, limit)
+
+        def worker(sym):
+            return traders_notes_engine.analyze_symbol_traders_notes(sym, fetcher, interval=interval)
+
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            raw_results = list(pool.map(worker, TRADERS_NOTES_SYMBOLS))
+
+        valid = [r for r in raw_results if r]
+        valid.sort(key=lambda x: (1 if x.get("status") == "CONFIRMED" else 0, x.get("volume_surge", 0)), reverse=True)
+
+        payload = {
+            "ok": True,
+            "scanned": len(TRADERS_NOTES_SYMBOLS),
+            "interval": interval,
+            "setups": valid,
+            "updated_at": int(time.time()),
+        }
+
+        with _traders_notes_lock:
+            _traders_notes_cache[interval] = {"data": payload, "timestamp": time.time()}
+
+        now = time.time()
+        alert_key_base = f"init_traders_notes_{interval}"
+        if alert_key_base not in _traders_notes_alerted:
+            _traders_notes_alerted[alert_key_base] = now
+            for item in valid:
+                _traders_notes_alerted[(item["symbol"], interval)] = now
+        else:
+            for item in valid:
+                sym = item["symbol"]
+                key = (sym, interval)
+                last_time = _traders_notes_alerted.get(key, 0)
+                if now - last_time > 4 * 3600:
+                    msg = _format_traders_notes_alert(item)
+                    if _send_traders_notes_telegram(msg):
+                        _traders_notes_alerted[key] = now
+                        time.sleep(1.2)
+    except Exception as e:
+        print(f"[TradersNotes] Scan error: {e}")
+    finally:
+        with _traders_notes_lock:
+            _traders_notes_scanning = False
+
+
+def _traders_notes_scanner_loop():
+    time.sleep(12)  # allow app startup to settle
+    while True:
+        try:
+            for tf in ("5m", "15m", "1h"):
+                try:
+                    _traders_notes_run_scan(interval=tf)
+                except Exception as e:
+                    print(f"[TradersNotes] {tf} scan error: {e}")
+                time.sleep(2)
+        except Exception as e:
+            print(f"[TradersNotes] Loop error: {e}")
+        time.sleep(60)
+
+
+@app.get("/api/owner/traders-notes/access")
+def traders_notes_access(authorization: str = Header(None)):
+    owner_mail = "amitkmrai21@gmail.com"
+    if _session_email(authorization) != owner_mail:
+        raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
+    return {"ok": True, "owner": True}
+
+
+@app.get("/api/owner/traders-notes")
+def get_traders_notes_results(refresh: int = 0, interval: str = "15m", authorization: str = Header(None)):
+    owner_mail = "amitkmrai21@gmail.com"
+    if _session_email(authorization) != owner_mail:
+        raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
+    if interval not in ("5m", "15m", "1h"):
+        interval = "15m"
+
+    now = time.time()
+    tf_cache = _traders_notes_cache.get(interval, {})
+    cached = tf_cache.get("data")
+    ts = tf_cache.get("timestamp", 0)
+
+    if refresh or not cached or (now - ts > 65):
+        _traders_notes_run_scan(interval=interval, wait_if_running=True)
+
+    return _traders_notes_cache.get(interval, {}).get("data") or {
+        "ok": True,
+        "scanned": 0,
+        "interval": interval,
+        "setups": []
+    }
+
+
+@app.get("/api/owner/telegram-traders-notes/test")
+def test_traders_notes_telegram(authorization: str = Header(None)):
+    owner_mail = "amitkmrai21@gmail.com"
+    if _session_email(authorization) != owner_mail:
+        raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
+    msg = (
+        "📖 <b>CryptoDock Traders Notes Scanner Live</b>\n\n"
+        "✅ Connected successfully!\n"
+        "⚡ Scanning top Binance pairs every 60s.\n"
+        "🎯 Frameworks: Traders Notes (40+ Chart Patterns, Wolfe Waves, Harmonics, German SK System & SMC/ICT).\n"
+        "🎯 Strictly closed candle breakouts and measured move targets."
+    )
+    ok = _send_traders_notes_telegram(msg)
+    if not ok:
+        raise HTTPException(status_code=502, detail="Failed to send Telegram message. Check bot credentials and ensure /start has been initiated in chat.")
+    return {"ok": True, "sent": True}
+
+
+threading.Thread(target=_traders_notes_scanner_loop, name="traders-notes-scanner", daemon=True).start()
+
