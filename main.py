@@ -5522,7 +5522,18 @@ def _traders_notes_run_scan(interval="15m", wait_if_running=False):
 
 
 def _traders_notes_scanner_loop():
-    time.sleep(12)  # allow app startup to settle
+    time.sleep(10)  # allow app startup to settle
+    try:
+        _load_env()
+        startup_msg = (
+            "📖 <b>CryptoDock Traders Notes Scanner Live</b>\n\n"
+            "✅ Scanner is active and running!\n"
+            "⚡ Scanning top Binance pairs every 60s (5m, 15m, 1h).\n"
+            "🎯 Real-time closed-candle pattern breakouts with measured move targets."
+        )
+        _send_traders_notes_telegram(startup_msg)
+    except Exception as e:
+        print(f"[TradersNotes TG Startup Error]: {e}")
     while True:
         try:
             for tf in ("5m", "15m", "1h"):
