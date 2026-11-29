@@ -4015,3 +4015,198 @@ body[data-theme="light"] .cd-ico { background: color-mix(in srgb, var(--ic) 13%,
 #cdTraderSetups #cdTraderSetupsRefresh, #cdTradersNotes #cdTradersNotesRefresh {
   margin-left: auto !important;
 }
+
+
+/* ==========================================================================
+   Traders Notes & Trader Setups Direct Buy / Sell Actions & Light Theme
+   ========================================================================== */
+#cdTraderSetups .cd-fr-actions,
+#cdTradersNotes .cd-fr-actions {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto !important;
+  gap: 8px !important;
+  align-items: center !important;
+  width: 100% !important;
+}
+
+.cd-tn-btn {
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  box-sizing: border-box;
+  text-decoration: none;
+  transition: opacity 0.15s, transform 0.1s;
+}
+.cd-tn-btn:active {
+  transform: scale(0.97);
+}
+.cd-tn-btn.is-buy-primary {
+  background: linear-gradient(180deg, #10b981, #059669);
+  color: #ffffff;
+  border: 1px solid #047857;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+}
+.cd-tn-btn.is-buy-outline {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.cd-tn-btn.is-sell-primary {
+  background: linear-gradient(180deg, #ef4444, #dc2626);
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35);
+}
+.cd-tn-btn.is-sell-outline {
+  background: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.cd-tn-btn.cd-tn-chart {
+  background: var(--surface, #1e1b2e);
+  color: var(--text, #ffffff);
+  border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+  font-size: 11px;
+}
+
+/* Light Theme High-Contrast Overrides */
+body[data-theme="light"] #cdTradersNotes .cd-fr-card,
+body[data-theme="light"] #cdTraderSetups .cd-fr-card {
+  background: #ffffff !important;
+  border: 1.5px solid color-mix(in srgb, var(--c) 40%, #cbd5e1) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.06) !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-avatar,
+body[data-theme="light"] #cdTraderSetups .cd-fr-avatar {
+  background: #f1f5f9 !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-id strong,
+body[data-theme="light"] #cdTraderSetups .cd-fr-id strong {
+  color: #0f172a !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-id strong span,
+body[data-theme="light"] #cdTraderSetups .cd-fr-id strong span {
+  color: #64748b !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-id small,
+body[data-theme="light"] #cdTraderSetups .cd-fr-id small {
+  color: #64748b !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-px b,
+body[data-theme="light"] #cdTraderSetups .cd-fr-px b {
+  color: #0f172a !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-pill,
+body[data-theme="light"] #cdTraderSetups .cd-fr-pill {
+  color: var(--c) !important;
+  background: color-mix(in srgb, var(--c) 12%, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--c) 45%, transparent) !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-tag,
+body[data-theme="light"] #cdTraderSetups .cd-fr-tag {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  color: #334155 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-tag.cd-tag-purple,
+body[data-theme="light"] #cdTraderSetups .cd-fr-tag.cd-tag-purple {
+  background: rgba(124, 58, 237, 0.1) !important;
+  color: #6d28d9 !important;
+  border-color: rgba(124, 58, 237, 0.3) !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-tag.cd-tag-amber,
+body[data-theme="light"] #cdTraderSetups .cd-fr-tag.cd-tag-amber {
+  background: rgba(217, 119, 6, 0.1) !important;
+  color: #b45309 !important;
+  border-color: rgba(217, 119, 6, 0.3) !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels > div,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels > div {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels span,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels span {
+  color: #475569 !important;
+  font-weight: 700 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels b,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels b {
+  color: #0f172a !important;
+  font-weight: 800 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels b.cd-down,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels b.cd-down {
+  color: #dc2626 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels b.cd-up,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels b.cd-up {
+  color: #16a34a !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels em.cd-down,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels em.cd-down {
+  color: #dc2626 !important;
+  font-weight: 700 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-levels em.cd-up,
+body[data-theme="light"] #cdTraderSetups .cd-fr-levels em.cd-up {
+  color: #16a34a !important;
+  font-weight: 700 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-summary,
+body[data-theme="light"] #cdTraderSetups .cd-fr-summary {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-summary p,
+body[data-theme="light"] #cdTraderSetups .cd-fr-summary p {
+  color: #334155 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-summary strong,
+body[data-theme="light"] #cdTraderSetups .cd-fr-summary strong {
+  color: #0f172a !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-summary em,
+body[data-theme="light"] #cdTraderSetups .cd-fr-summary em {
+  color: #0284c7 !important;
+}
+body[data-theme="light"] #cdTradersNotes .cd-fr-meta,
+body[data-theme="light"] #cdTraderSetups .cd-fr-meta {
+  color: #64748b !important;
+}
+body[data-theme="light"] .cd-tn-btn.is-buy-primary {
+  background: linear-gradient(180deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  border-color: #047857 !important;
+}
+body[data-theme="light"] .cd-tn-btn.is-buy-outline {
+  background: #f0fdf4 !important;
+  color: #059669 !important;
+  border-color: #86efac !important;
+}
+body[data-theme="light"] .cd-tn-btn.is-sell-primary {
+  background: linear-gradient(180deg, #ef4444, #dc2626) !important;
+  color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+body[data-theme="light"] .cd-tn-btn.is-sell-outline {
+  background: #fef2f2 !important;
+  color: #dc2626 !important;
+  border-color: #fca5a5 !important;
+}
+body[data-theme="light"] .cd-tn-btn.cd-tn-chart {
+  background: #f1f5f9 !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
+}

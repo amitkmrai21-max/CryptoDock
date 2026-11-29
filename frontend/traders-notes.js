@@ -120,16 +120,27 @@
           <p><strong>Rationale:</strong> ${esc(s.summary || "")} · <em>Formula: ${esc(s.target_rule || "")}</em></p>
         </div>
 
-        <div class="cd-fr-actions">
-          <button type="button" class="cd-fr-ticket ${bull ? "is-buy" : "is-sell"}"
+        <div class="cd-fr-actions cd-tn-actions">
+          <button type="button" class="cd-tn-btn ${bull ? "is-buy-primary" : "is-buy-outline"}"
+            data-tn-trade="BUY"
+            data-tn-coin="${esc(base)}"
+            data-tn-stop="${bull ? esc(s.stop_loss) : ""}"
+            data-tn-target="${bull ? esc(s.target_1) : ""}"
             data-tn-ticket="${esc(base)}"
-            data-tn-side="${bull ? "BUY" : "SELL"}"
-            data-tn-stop="${esc(s.stop_loss)}"
-            data-tn-target="${esc(s.target_1)}">
-            ⚡ Open Paper Ticket · ${bull ? "Buy" : "Sell"}
+            data-tn-side="BUY">
+            🟢 BUY ${bull ? "· LONG" : ""}
           </button>
-          <button type="button" class="cd-fr-analysis" data-tn-coin="${esc(base)}">
-            📊 Analysis
+          <button type="button" class="cd-tn-btn ${!bull ? "is-sell-primary" : "is-sell-outline"}"
+            data-tn-trade="SELL"
+            data-tn-coin="${esc(base)}"
+            data-tn-stop="${!bull ? esc(s.stop_loss) : ""}"
+            data-tn-target="${!bull ? esc(s.target_1) : ""}"
+            data-tn-ticket="${esc(base)}"
+            data-tn-side="SELL">
+            🔴 SELL ${!bull ? "· SHORT" : ""}
+          </button>
+          <button type="button" class="cd-tn-btn cd-tn-chart" data-tn-coin="${esc(base)}" title="View Chart / Analysis">
+            📊 Chart
           </button>
         </div>
       </article>
@@ -290,28 +301,47 @@
     }
   });
 
-  // Card click actions: Open Paper Ticket or Analysis (Exact Accuracy Match)
+  // Card click actions: Direct BUY / SELL order ticket or Chart
   results.addEventListener("click", (e) => {
-    const ticket = e.target.closest("[data-tn-ticket]");
-    if (ticket) {
-      const base = ticket.dataset.tnTicket;
-      const side = ticket.dataset.tnSide === "SELL" ? "SELL" : "BUY";
-      const stopLoss = Number(ticket.dataset.tnStop);
-      const target = Number(ticket.dataset.tnTarget);
+    const tradeBtn = e.target.closest("[data-tn-trade]");
+    if (tradeBtn) {
+      const base = tradeBtn.dataset.tnCoin;
+      const side = tradeBtn.dataset.tnTrade === "SELL" ? "SELL" : "BUY";
+      const stopRaw = tradeBtn.dataset.tnStop;
+      const targetRaw = tradeBtn.dataset.tnTarget;
+      const stopLoss = (stopRaw && Number(stopRaw) > 0) ? Number(stopRaw) : null;
+      const target = (targetRaw && Number(targetRaw) > 0) ? Number(targetRaw) : null;
+      const levels = (stopLoss || target) ? { stopLoss, target } : null;
 
       if (typeof window.cdOpenTicket === "function") {
-        window.cdOpenTicket(base, side, { stopLoss, target });
+        window.cdOpenTicket(base, side, levels);
       } else if (typeof window.cdOpenPaperTicket === "function") {
-        window.cdOpenPaperTicket({ symbol: base + "USDT", side, stopLoss, takeProfit: target });
+        window.cdOpenPaperTicket({ symbol: base + "USDT", side, stopLoss: stopLoss || 0, takeProfit: target || 0 });
       } else {
-        alert(`Order ticket for ${base} (${side}): Stop ${stopLoss}, Target ${target}`);
+        alert(`Order ticket for ${base} (${side}): Stop ${stopLoss || "--"}, Target ${target || "--"}`);
       }
       return;
     }
 
-    const analysis = e.target.closest("[data-tn-coin]");
-    if (analysis) {
-      const base = analysis.dataset.tnCoin;
+    const ticket = e.target.closest("[data-tn-ticket]");
+    if (ticket) {
+      const base = ticket.dataset.tnTicket;
+      const side = ticket.dataset.tnSide === "SELL" ? "SELL" : "BUY";
+      const stopLoss = Number(ticket.dataset.tnStop) || null;
+      const target = Number(ticket.dataset.tnTarget) || null;
+      const levels = (stopLoss || target) ? { stopLoss, target } : null;
+
+      if (typeof window.cdOpenTicket === "function") {
+        window.cdOpenTicket(base, side, levels);
+      } else if (typeof window.cdOpenPaperTicket === "function") {
+        window.cdOpenPaperTicket({ symbol: base + "USDT", side, stopLoss: stopLoss || 0, takeProfit: target || 0 });
+      }
+      return;
+    }
+
+    const chartBtn = e.target.closest("[data-tn-coin]");
+    if (chartBtn) {
+      const base = chartBtn.dataset.tnCoin;
       if (typeof window.cdOpenSheet === "function") {
         window.cdOpenSheet(base);
       } else if (typeof window.cdOpenAnalysisModal === "function") {

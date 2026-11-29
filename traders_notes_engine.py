@@ -569,7 +569,7 @@ def check_wolfe_wave_and_dragon(candles, highs, lows):
                             "target_2": t2,
                             "rr_1": f"1:{rr1}",
                             "rr_2": f"1:{rr2}",
-                            "target_rule": "Traders Notes Dragon: TP1=Hump (${format_price(t1)}), TP2=Head (${format_price(t2)})",
+                            "target_rule": f"Traders Notes Dragon: TP1=Hump (${format_price(t1)}), TP2=Head (${format_price(t2)})",
                             "summary": f"Dragon Pattern confirmed: 1st Foot ${format_price(f1['price'])}, 2nd Foot ${format_price(f2['price'])}, Hump ${format_price(hump['price'])}. Final target at Dragon Head (${format_price(t2)})."
                         }
 
