@@ -5391,6 +5391,7 @@ def _send_traders_notes_telegram(text: str) -> bool:
         or os.getenv("TELEGRAM_ACCURACY_CHAT_ID", "").strip()
     )
     if not token or not chat_id:
+        print("[Traders Notes TG] Missing token or chat_id in environment")
         return False
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     payload = {
@@ -5406,12 +5407,17 @@ def _send_traders_notes_telegram(text: str) -> bool:
             headers={"Content-Type": "application/json", "User-Agent": "CryptoDockTradersNotes/1.0"}
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status == 200
+            ok = resp.status == 200
+            if ok:
+                print(f"[Traders Notes TG] Sent alert to {chat_id}")
+            return ok
     except urllib.error.HTTPError as e:
         if e.code == 429:
             _traders_notes_tg_blocked_until = now + 60
+        print(f"[Traders Notes TG] HTTP Error {e.code}: {e}")
         return False
-    except Exception:
+    except Exception as e:
+        print(f"[Traders Notes TG] Request failed: {e}")
         return False
 
 
