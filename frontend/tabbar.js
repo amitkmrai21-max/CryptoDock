@@ -148,14 +148,7 @@
 
     const isSmartMtfOwner = await unlockSmartMtfForOwner();
     const isAccuracyOwner = await unlockAccuracyForOwner();
-
     const isFibOwner = await unlockFibRetracementForOwner();
-    if (isFibOwner && !grid.querySelector("[data-more-fib-retracement]")) {
-      const fibTile = `<button type="button" class="cd-more-tile cd-more-fib-retracement" data-more-fib-retracement="1">
-        <span class="cd-more-icon">📐</span><span>Fib Retracement</span></button>`;
-      if (settingsTile) settingsTile.insertAdjacentHTML("beforebegin", fibTile);
-      else grid.insertAdjacentHTML("beforeend", fibTile);
-    }
 
     if (sheet.hidden) return;
 
@@ -173,6 +166,13 @@
         <span class="cd-more-icon">📐</span><span>Accuracy</span></button>`;
       if (settingsTile) settingsTile.insertAdjacentHTML("beforebegin", accuracyTile);
       else grid.insertAdjacentHTML("beforeend", accuracyTile);
+    }
+
+    if (isFibOwner && !grid.querySelector("[data-more-fib-retracement]")) {
+      const fibTile = `<button type="button" class="cd-more-tile cd-more-fib-retracement" data-more-fib-retracement="1">
+        <span class="cd-more-icon">📐</span><span>Fib Retracement</span></button>`;
+      if (settingsTile) settingsTile.insertAdjacentHTML("beforebegin", fibTile);
+      else grid.insertAdjacentHTML("beforeend", fibTile);
     }
   }
 
