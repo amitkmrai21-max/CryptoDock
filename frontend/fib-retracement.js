@@ -1,5 +1,6 @@
 // Fib Retracement & Market Structure Scanner (Owner Only)
 // Strictly follows user's strategy: High break -> Pullback Low break -> Fib 0.382 Yellow Line Target
+// Confirmed on 5m closed candles across 5m, 15m, 30m, and 1h setups.
 (function fibRetracementModule() {
   const overlay = document.getElementById("cdFibRetracement");
   const results = document.getElementById("cdFibRetracementResults");
@@ -21,7 +22,7 @@
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   let filterTab = "all"; // "all" | "long" | "short"
-  let currentTimeframe = "15m"; // "5m" | "15m" | "1h"
+  let currentTimeframe = "15m"; // "5m" | "15m" | "30m" | "1h"
   let data = null, error = "", scanning = false, loadedAt = 0;
   const STALE_MS = 60000;
 
@@ -66,18 +67,19 @@
     const tf = s.interval || currentTimeframe;
     const sideClass = isBull ? "is-bull" : "is-bear";
     const sideBadge = isBull ? "🟢 BUY / LONG" : "🔴 SELL / SHORT";
-    const ageText = s.age_candles === 0 ? "Just confirmed" : `${s.age_candles} candle${s.age_candles > 1 ? "s" : ""} ago`;
+    const ageText = s.age_candles === 0 ? "Just confirmed (5m)" : `${s.age_candles} candle${s.age_candles > 1 ? "s" : ""} ago (5m)`;
 
     return `
       <article class="cd-fr-card ${sideClass}">
         <div class="cd-fr-head">
           <div class="cd-fr-sym-box">
             <span class="cd-fr-sym">#${esc(base)}/USDT</span>
-            <span class="cd-fr-badge cd-fr-tf">${esc(tf)}</span>
+            <span class="cd-fr-badge cd-fr-tf">${esc(tf)} Setup</span>
           </div>
           <div class="cd-fr-badges">
             <span class="cd-fr-badge ${isBull ? 'cd-fr-badge-bull' : 'cd-fr-badge-bear'}">${sideBadge}</span>
             <span class="cd-fr-badge cd-fr-yellow-badge">🎯 Yellow Line 0.382</span>
+            <span class="cd-fr-badge" style="background:rgba(59,130,246,0.18); color:#60a5fa; border:1px solid rgba(59,130,246,0.35);">⚡ 5m Trigger</span>
           </div>
           <span class="cd-fr-age">${esc(ageText)}</span>
         </div>
@@ -91,7 +93,7 @@
 
         <div class="cd-fr-grid">
           <div class="cd-fr-metric">
-            <span class="cd-fr-lbl">Entry Price</span>
+            <span class="cd-fr-lbl">Entry Price (5m Close)</span>
             <span class="cd-fr-val cd-fr-entry">${money(s.entry)}</span>
           </div>
           <div class="cd-fr-metric cd-fr-target-metric">
@@ -152,7 +154,7 @@
           <p>Scanning 50 liquid pairs for Structure Breakouts &amp; Fib Retracement (${esc(currentTimeframe)})…</p>
         </div>
       `;
-      meta.textContent = `Scanning ${currentTimeframe} structure…`;
+      meta.textContent = `Scanning ${currentTimeframe} structure with 5m confirmation…`;
       return;
     }
 
@@ -165,13 +167,13 @@
     const all = data?.setups || [];
     const list = filterSetups(all);
 
-    meta.textContent = `${list.length} setup${list.length === 1 ? "" : "s"} found across 50 pairs (${esc(currentTimeframe)}) · Scanned ${data?.scanned || 50} coins`;
+    meta.textContent = `${list.length} setup${list.length === 1 ? "" : "s"} found across 50 pairs (${esc(currentTimeframe)} structure · 5m trigger) · Scanned ${data?.scanned || 50} coins`;
 
     if (!list.length) {
       results.innerHTML = `
         <div class="cd-focus-empty">
-          <p>No confirmed ${currentTimeframe} Fib structure breakouts right now. As per your rule: <em>"Jab tak low break nahi hota, tab tak wait karna hai."</em></p>
-          <small style="color:var(--text-muted); display:block; margin-top:6px;">Next background scan in 60s, or tap refresh above.</small>
+          <p>No confirmed ${currentTimeframe} Fib structure breakouts on 5m right now. As per your rule: <em>"Jab tak low break nahi hota, tab tak wait karna hai."</em></p>
+          <small style="color:var(--text-muted); display:block; margin-top:6px;">Next background scan in 60s, or tap refresh button above.</small>
         </div>
       `;
       return;
@@ -200,7 +202,7 @@
     }
   }
 
-  // Setup timeframe buttons
+  // Setup timeframe buttons (5m, 15m, 30m, 1h)
   const tfContainer = document.getElementById("cdFibRetracementTfTabs");
   if (tfContainer) {
     tfContainer.addEventListener("click", (e) => {
@@ -216,7 +218,7 @@
     });
   }
 
-  // Setup filter buttons
+  // Setup filter buttons (All, Longs, Shorts)
   const filterContainer = document.getElementById("cdFibRetracementTabs");
   if (filterContainer) {
     filterContainer.addEventListener("click", (e) => {

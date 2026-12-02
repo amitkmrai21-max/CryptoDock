@@ -5131,6 +5131,7 @@ _fib_lock = threading.Lock()
 _fib_cache = {
     "5m": {"data": None, "timestamp": 0.0},
     "15m": {"data": None, "timestamp": 0.0},
+    "30m": {"data": None, "timestamp": 0.0},
     "1h": {"data": None, "timestamp": 0.0}
 }
 _fib_scanning = False
@@ -5138,7 +5139,7 @@ _fib_scanning = False
 
 def _fib_run_scan(interval="15m", wait_if_running=False):
     global _fib_scanning, _fib_cache
-    if interval not in ("5m", "15m", "1h"):
+    if interval not in ("5m", "15m", "30m", "1h"):
         interval = "15m"
 
     with _fib_lock:
@@ -5161,18 +5162,29 @@ def _fib_run_scan(interval="15m", wait_if_running=False):
         def worker(sym):
             try:
                 raw_k = get_klines(sym, interval, 100)
-                if not raw_k or len(raw_k) < 30:
+                if not raw_k or len(raw_k) < 25:
                     return None
                 candles = [
                     {"t": k[0], "o": float(k[1]), "h": float(k[2]), "l": float(k[3]), "c": float(k[4]), "v": float(k[5])}
                     for k in raw_k
                 ]
-                res = fib_retracement_engine.analyze_fib_structure(sym, candles, interval=interval)
+                
+                # Check 5m closed candles for breakout confirmation
+                if interval == "5m":
+                    m5_candles = candles
+                else:
+                    raw_m5 = get_klines(sym, "5m", 120)
+                    m5_candles = [
+                        {"t": k[0], "o": float(k[1]), "h": float(k[2]), "l": float(k[3]), "c": float(k[4]), "v": float(k[5])}
+                        for k in raw_m5
+                    ] if raw_m5 else None
+                
+                res = fib_retracement_engine.analyze_fib_structure(sym, candles, interval=interval, m5_candles=m5_candles)
                 return res
             except Exception:
                 return None
 
-        with ThreadPoolExecutor(max_workers=16) as pool:
+        with ThreadPoolExecutor(max_workers=20) as pool:
             raw_results = list(pool.map(worker, FIB_SYMBOLS))
 
         valid = [r for r in raw_results if r]
@@ -5201,7 +5213,7 @@ def _fib_scanner_loop():
     time.sleep(8)
     while True:
         try:
-            for tf in ("5m", "15m", "1h"):
+            for tf in ("5m", "15m", "30m", "1h"):
                 try:
                     _fib_run_scan(interval=tf)
                 except Exception as e:
@@ -5225,7 +5237,7 @@ def get_fib_results(refresh: int = 0, interval: str = "15m", authorization: str 
     owner_mail = "amitkmrai21@gmail.com"
     if _session_email(authorization) != owner_mail:
         raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
-    if interval not in ("5m", "15m", "1h"):
+    if interval not in ("5m", "15m", "30m", "1h"):
         interval = "15m"
 
     now = time.time()

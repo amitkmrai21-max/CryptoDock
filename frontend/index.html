@@ -26,7 +26,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="/frontend/style.css?v=20261135-swipe-1">
-  <link rel="stylesheet" href="/frontend/markets.css?v=20261202-fib-v3">
+  <link rel="stylesheet" href="/frontend/markets.css?v=20261202-fib-v4">
   <link rel="stylesheet" href="/frontend/settings.css?v=20261117-tab-1">
   <link rel="stylesheet" href="/frontend/community.css?v=20261114-cm-1">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -1361,21 +1361,22 @@
 
     <section class="tab-panel" data-panel="fib-retracement" id="cdFibRetracement">
       <div class="cd-dash cd-fr-page">
-        <div class="cd-fr-top cd-accuracy-header" style="justify-content: space-between; width: 100%; gap: 8px;">
-          <div class="cd-accuracy-title" style="flex: 1; min-width: 0;">
+        <div class="cd-fr-top cd-smartmtf-header" style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 8px;">
+          <div class="cd-smartmtf-title" style="flex: 1 1 auto; min-width: 0;">
             <strong>Fib Retracement</strong>
             <small style="display: block; margin-top: 2px; font-size: 9.5px; letter-spacing: .12em; color: var(--text-muted, var(--muted));">STRUCTURE BREAKOUT · 0.382 YELLOW LINE TARGET</small>
           </div>
-          <div class="cd-accuracy-actions" style="display: flex; gap: 8px; align-items: center; width: 100%; margin-top: 6px;">
-            <div class="cd-pills cd-pills-sm" id="cdFibRetracementTfTabs" style="margin: 0; display: inline-flex; gap: 4px;">
-              <button type="button" class="cd-pill" data-fib-tf="5m" style="padding: 4px 8px; font-size: 11px;">5m</button>
-              <button type="button" class="cd-pill is-active" data-fib-tf="15m" style="padding: 4px 8px; font-size: 11px;">15m</button>
-              <button type="button" class="cd-pill" data-fib-tf="1h" style="padding: 4px 8px; font-size: 11px;">1h</button>
-            </div>
-            <button id="cdFibRetracementRefresh" class="cd-fr-iconbtn" type="button" aria-label="Refresh" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; min-width:34px; min-height:34px; border-radius:50%; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.06); color:var(--text-muted, #94a3b8); cursor:pointer; padding:0; outline:none; -webkit-tap-highlight-color:transparent; margin-left:auto;"><svg class="cd-fr-spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+          <div class="cd-smartmtf-actions" style="display: flex; gap: 8px; align-items: center; flex: 0 0 auto; margin-left: auto;">
+            <button id="cdFibRetracementRefresh" class="cd-fr-iconbtn" type="button" aria-label="Refresh" style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; min-width:34px; min-height:34px; border-radius:50%; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.06); color:var(--text-muted, #94a3b8); cursor:pointer; padding:0; outline:none; -webkit-tap-highlight-color:transparent;"><svg class="cd-fr-spin" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
           </div>
         </div>
-        <div class="cd-fr-bar" style="overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px;">
+        <div class="cd-fr-bar" style="overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <div class="cd-pills cd-pills-sm" id="cdFibRetracementTfTabs" style="margin: 0; display: inline-flex; gap: 4px;">
+            <button type="button" class="cd-pill" data-fib-tf="5m" style="padding: 4px 8px; font-size: 11px;">5m</button>
+            <button type="button" class="cd-pill is-active" data-fib-tf="15m" style="padding: 4px 8px; font-size: 11px;">15m</button>
+            <button type="button" class="cd-pill" data-fib-tf="30m" style="padding: 4px 8px; font-size: 11px;">30m</button>
+            <button type="button" class="cd-pill" data-fib-tf="1h" style="padding: 4px 8px; font-size: 11px;">1h</button>
+          </div>
           <div class="cd-pills" id="cdFibRetracementTabs" style="display: inline-flex; gap: 6px;">
             <button type="button" class="cd-pill is-active" data-fib-filter="all">📐 All Setups</button>
             <button type="button" class="cd-pill" data-fib-filter="long">🟢 Longs Only</button>
@@ -2307,7 +2308,7 @@
   </div>
   <script src="/frontend/home.js?v=20261116-fx-2"></script>
   <script src="/frontend/community.js?v=20261114-cm-2"></script>
-  <script src="/frontend/tabbar.js?v=20261202-fib-v3"></script>
+  <script src="/frontend/tabbar.js?v=20261202-fib-v4"></script>
 
   <script src="/frontend/coin-sheet.js?v=20261120-52w-1"></script>
   <script src="/frontend/coin-stats.js?v=20261120-52w-1"></script>
@@ -2326,7 +2327,7 @@
   </script>
   <script src="/frontend/smart-mtf.js?v=20261124-smtf-fresh"></script>
   <script src="/frontend/accuracy.js?v=20261127-accuracy-v5"></script>
-  <script src="/frontend/fib-retracement.js?v=20261202-fib-v3"></script>
+  <script src="/frontend/fib-retracement.js?v=20261202-fib-v4"></script>
   <script src="/frontend/settings.js?v=20261121-delta-tpmode-v1"></script>
 </body>
 </html>
