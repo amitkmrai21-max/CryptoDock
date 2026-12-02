@@ -68,6 +68,7 @@
     const sideClass = isBull ? "is-bull" : "is-bear";
     const sideBadge = isBull ? "🟢 BUY / LONG" : "🔴 SELL / SHORT";
     const ageText = s.age_candles === 0 ? "Just confirmed (5m)" : `${s.age_candles} candle${s.age_candles > 1 ? "s" : ""} ago (5m)`;
+    const timeStr = s.trigger_time_ist || (s.trigger_time_ms ? new Date(s.trigger_time_ms).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }) + " IST" : "");
 
     return `
       <article class="cd-fr-card ${sideClass}">
@@ -81,7 +82,10 @@
             <span class="cd-fr-badge cd-fr-yellow-badge">🎯 Yellow Line 0.382</span>
             <span class="cd-fr-badge" style="background:rgba(59,130,246,0.18); color:#60a5fa; border:1px solid rgba(59,130,246,0.35);">⚡ 5m Trigger</span>
           </div>
-          <span class="cd-fr-age">${esc(ageText)}</span>
+          <div class="cd-fr-age" style="display:flex; flex-direction:column; align-items:flex-end; text-align:right; margin-left:auto; line-height:1.25;">
+            ${timeStr ? `<span style="font-weight:700; color:var(--text-bright, #fff); font-size:11.5px; white-space:nowrap;">🕒 ${esc(timeStr)}</span>` : "" }
+            <span style="color:var(--text-muted, #94a3b8); font-size:10.5px; white-space:nowrap;">${esc(ageText)}</span>
+          </div>
         </div>
 
         <div class="cd-fr-core">

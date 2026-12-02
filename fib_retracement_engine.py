@@ -24,6 +24,9 @@ Strategy Rules:
    - Target: Fib Retracement 0.382 Yellow Line (0.382 retracement from bottom).
    - Stop Loss: Below the Swing Low.
 """
+from datetime import datetime, timezone, timedelta
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 def find_pivots(candles, left=2, right=2):
     n = len(candles)
@@ -112,6 +115,26 @@ def analyze_fib_structure(symbol: str, candles: list, interval: str = "15m", m5_
         stop_loss = round(h_top * 1.0025, 6)
         entry_price = round(trigger_candles[break_idx]["c"], 6)
         
+        break_candle = trigger_candles[break_idx]
+        duration_ms = 5 * 60 * 1000 if use_5m else (
+            60 * 60 * 1000 if interval == "1h" else (
+                30 * 60 * 1000 if interval == "30m" else (
+                    15 * 60 * 1000 if interval == "15m" else 5 * 60 * 1000
+                )
+            )
+        )
+        trigger_time_ms = int(break_candle.get("t", 0)) + duration_ms
+        try:
+            dt_ist = datetime.fromtimestamp(trigger_time_ms / 1000.0, tz=IST)
+            trigger_time_ist = dt_ist.strftime("%-I:%M %p IST")
+        except Exception:
+            try:
+                dt_ist = datetime.fromtimestamp(trigger_time_ms / 1000.0, tz=IST)
+                trigger_time_ist = dt_ist.strftime("%I:%M %p IST")
+            except Exception:
+                trigger_time_ist = ""
+
+        
         # Don't trigger if price already reached 0.382 or breached stop loss
         if curr_price <= target_yellow or curr_price >= stop_loss:
             continue
@@ -131,6 +154,8 @@ def analyze_fib_structure(symbol: str, candles: list, interval: str = "15m", m5_
             "interval": interval,
             "trigger_tf": "5m",
             "status": "CONFIRMED",
+            "trigger_time_ist": trigger_time_ist,
+            "trigger_time_ms": trigger_time_ms,
             "entry": entry_price,
             "current_price": curr_price,
             "stop_loss": stop_loss,
@@ -204,6 +229,26 @@ def analyze_fib_structure(symbol: str, candles: list, interval: str = "15m", m5_
         stop_loss = round(l_bottom * 0.9975, 6)
         entry_price = round(trigger_candles[break_idx]["c"], 6)
         
+        break_candle = trigger_candles[break_idx]
+        duration_ms = 5 * 60 * 1000 if use_5m else (
+            60 * 60 * 1000 if interval == "1h" else (
+                30 * 60 * 1000 if interval == "30m" else (
+                    15 * 60 * 1000 if interval == "15m" else 5 * 60 * 1000
+                )
+            )
+        )
+        trigger_time_ms = int(break_candle.get("t", 0)) + duration_ms
+        try:
+            dt_ist = datetime.fromtimestamp(trigger_time_ms / 1000.0, tz=IST)
+            trigger_time_ist = dt_ist.strftime("%-I:%M %p IST")
+        except Exception:
+            try:
+                dt_ist = datetime.fromtimestamp(trigger_time_ms / 1000.0, tz=IST)
+                trigger_time_ist = dt_ist.strftime("%I:%M %p IST")
+            except Exception:
+                trigger_time_ist = ""
+
+        
         if curr_price >= target_yellow or curr_price <= stop_loss:
             continue
             
@@ -222,6 +267,8 @@ def analyze_fib_structure(symbol: str, candles: list, interval: str = "15m", m5_
             "interval": interval,
             "trigger_tf": "5m",
             "status": "CONFIRMED",
+            "trigger_time_ist": trigger_time_ist,
+            "trigger_time_ms": trigger_time_ms,
             "entry": entry_price,
             "current_price": curr_price,
             "stop_loss": stop_loss,
