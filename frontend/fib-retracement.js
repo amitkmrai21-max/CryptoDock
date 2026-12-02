@@ -231,17 +231,41 @@
 
   refreshBtn?.addEventListener("click", () => runScan(true));
 
-  window.cdOpenFibRetracement = function () {
-    const tabBtn = document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]');
-    if (tabBtn && typeof window.cdSwitchTab === "function") {
-      window.cdSwitchTab("fib-retracement");
-    } else {
-      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("is-active"));
-      overlay.classList.add("is-active");
-    }
-    if (!data || Date.now() - loadedAt > STALE_MS) {
+  const active = () => overlay.classList.contains("active") || overlay.classList.contains("is-active") || !overlay.hidden;
+  function ensureLoaded() {
+    if (active() && !scanning && (!data || Date.now() - loadedAt > STALE_MS)) {
       runScan(false);
     }
+  }
+
+  // Auto-refresh every 60s when tab is visible
+  setInterval(() => {
+    if (active() && !document.hidden && !scanning && Date.now() - loadedAt >= 60000) {
+      runScan(true);
+    }
+  }, 5000);
+
+  let wasActive = active();
+  new MutationObserver(() => {
+    const now = active();
+    if (now && !wasActive) ensureLoaded();
+    wasActive = now;
+  }).observe(overlay, { attributes: true, attributeFilter: ["class", "hidden"] });
+
+  window.cdOpenFibRetracement = function () {
+    const tabBtn = document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]');
+    if (tabBtn) {
+      tabBtn.click();
+    } else {
+      document.querySelectorAll(".tab-panel").forEach((p) => {
+        p.classList.remove("active");
+        p.hidden = true;
+      });
+      overlay.classList.add("active");
+      overlay.hidden = false;
+    }
+    runScan(false);
   };
 
+  ensureLoaded();
 })();

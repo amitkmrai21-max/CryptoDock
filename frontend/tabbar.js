@@ -196,7 +196,7 @@
     closeMore();
     if (tile.dataset.moreSmartMtf) { window.cdOpenSmartMtf?.(); }
     else if (tile.dataset.moreAccuracy) { window.cdOpenAccuracy?.(); }
-    else if (tile.dataset.moreFibRetracement) { window.cdOpenFibRetracement?.(); }
+    else if (tile.dataset.moreFibRetracement) { if (typeof window.cdOpenFibRetracement === "function") { window.cdOpenFibRetracement(); } else { document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]')?.click(); } }
     else if (tile.dataset.moreUpgrade) { if (typeof window.cdOpenProStatus === "function") window.cdOpenProStatus(); }
     else if (tile.dataset.moreSettings) document.getElementById("topSettingsMenuButton")?.click();
     else if (tile.dataset.extLink) window.open(tile.dataset.extLink, "_blank", "noopener");
