@@ -5119,3 +5119,130 @@ def test_accuracy_telegram(authorization: str = Header(None)):
 
 # Start background 60s accuracy scanner thread
 threading.Thread(target=_accuracy_scanner_loop, name="accuracy-scanner", daemon=True).start()
+
+# ==============================================================================
+# FIBONACCI RETRACEMENT & STRUCTURE ENGINE (OWNER ONLY)
+# High break -> Pullback Low break -> Fib 0.382 Yellow Line
+# ==============================================================================
+import fib_retracement_engine
+
+FIB_SYMBOLS = ACCURACY_SYMBOLS
+_fib_lock = threading.Lock()
+_fib_cache = {
+    "5m": {"data": None, "timestamp": 0.0},
+    "15m": {"data": None, "timestamp": 0.0},
+    "1h": {"data": None, "timestamp": 0.0}
+}
+_fib_scanning = False
+
+
+def _fib_run_scan(interval="15m", wait_if_running=False):
+    global _fib_scanning, _fib_cache
+    if interval not in ("5m", "15m", "1h"):
+        interval = "15m"
+
+    with _fib_lock:
+        if _fib_scanning:
+            if not wait_if_running:
+                return
+        else:
+            _fib_scanning = True
+
+    if not _fib_scanning and wait_if_running:
+        t_end = time.time() + 15
+        while time.time() < t_end:
+            time.sleep(0.2)
+            with _fib_lock:
+                if not _fib_scanning:
+                    return
+        return
+
+    try:
+        def worker(sym):
+            try:
+                raw_k = get_klines(sym, interval, 100)
+                if not raw_k or len(raw_k) < 30:
+                    return None
+                candles = [
+                    {"t": k[0], "o": float(k[1]), "h": float(k[2]), "l": float(k[3]), "c": float(k[4]), "v": float(k[5])}
+                    for k in raw_k
+                ]
+                res = fib_retracement_engine.analyze_fib_structure(sym, candles, interval=interval)
+                return res
+            except Exception:
+                return None
+
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            raw_results = list(pool.map(worker, FIB_SYMBOLS))
+
+        valid = [r for r in raw_results if r]
+        valid.sort(key=lambda x: (x.get("age_candles", 99), -x.get("rr_ratio", 0)))
+
+        payload = {
+            "ok": True,
+            "timestamp": time.time(),
+            "interval": interval,
+            "scanned": len(FIB_SYMBOLS),
+            "total_matches": len(valid),
+            "setups": valid
+        }
+
+        with _fib_lock:
+            _fib_cache[interval] = {"data": payload, "timestamp": time.time()}
+
+    except Exception as e:
+        print(f"[Fib Retracement] Scan error: {e}")
+    finally:
+        with _fib_lock:
+            _fib_scanning = False
+
+
+def _fib_scanner_loop():
+    time.sleep(8)
+    while True:
+        try:
+            for tf in ("5m", "15m", "1h"):
+                try:
+                    _fib_run_scan(interval=tf)
+                except Exception as e:
+                    print(f"[Fib Retracement] {tf} scan error: {e}")
+                time.sleep(1)
+        except Exception as e:
+            print(f"[Fib Retracement] Loop error: {e}")
+        time.sleep(60)
+
+
+@app.get("/api/owner/fib-retracement/access")
+def fib_access(authorization: str = Header(None)):
+    owner_mail = "amitkmrai21@gmail.com"
+    if _session_email(authorization) != owner_mail:
+        raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
+    return {"ok": True, "owner": True}
+
+
+@app.get("/api/owner/fib-retracement")
+def get_fib_results(refresh: int = 0, interval: str = "15m", authorization: str = Header(None)):
+    owner_mail = "amitkmrai21@gmail.com"
+    if _session_email(authorization) != owner_mail:
+        raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
+    if interval not in ("5m", "15m", "1h"):
+        interval = "15m"
+
+    now = time.time()
+    tf_cache = _fib_cache.get(interval, {})
+    cached = tf_cache.get("data")
+    ts = tf_cache.get("timestamp", 0)
+
+    if refresh or not cached or (now - ts > 65):
+        _fib_run_scan(interval=interval, wait_if_running=True)
+
+    return _fib_cache.get(interval, {}).get("data") or {
+        "ok": True,
+        "scanned": 0,
+        "interval": interval,
+        "setups": []
+    }
+
+
+# Start background 60s Fib Retracement scanner thread
+threading.Thread(target=_fib_scanner_loop, name="fib-scanner", daemon=True).start()

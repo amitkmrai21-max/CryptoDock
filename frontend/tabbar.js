@@ -56,9 +56,36 @@
     } catch (_) { return false; }
   }
 
+  
+  async function unlockFibRetracementForOwner() {
+    const supabase = window.marketDockSupabase;
+    if (!supabase?.auth) return false;
+    try {
+      const { data } = await supabase.auth.getSession();
+      const token = data?.session?.access_token;
+      if (!token) {
+        const tab = document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]');
+        tab?.setAttribute("hidden", ""); tab?.setAttribute("aria-hidden", "true");
+        return false;
+      }
+      const response = await fetch("/api/owner/fib-retracement/access", {
+        headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
+      });
+      if (!response.ok) {
+        const tab = document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]');
+        tab?.setAttribute("hidden", ""); tab?.setAttribute("aria-hidden", "true");
+        return false;
+      }
+      document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]')?.removeAttribute("hidden");
+      document.querySelector('.sidebar .app-tab[data-tab="fib-retracement"]')?.removeAttribute("aria-hidden");
+      return true;
+    } catch (_) { return false; }
+  }
+
   function checkOwnerTabs() {
     unlockSmartMtfForOwner();
     unlockAccuracyForOwner();
+    unlockFibRetracementForOwner();
   }
 
   // Desktop uses the sidebar; mobile uses More. The backend verifies the owner either way.
@@ -96,7 +123,7 @@
   // Every other sidebar page (and Settings) as a tile in the More sheet.
   async function buildMore() {
     const tiles = [...document.querySelectorAll(".sidebar .app-tab[data-tab]")]
-      .filter((b) => !b.hidden && !MAIN_PAGES.includes(b.dataset.tab) && b.dataset.tab !== "smartmtf" && b.dataset.tab !== "accuracy")
+      .filter((b) => !b.hidden && !MAIN_PAGES.includes(b.dataset.tab) && b.dataset.tab !== "smartmtf" && b.dataset.tab !== "accuracy" && b.dataset.tab !== "fib-retracement")
       .map((b) => `<button type="button" class="cd-more-tile" data-more="${b.dataset.tab}">
           <span class="cd-more-icon">${b.querySelector(".nav-icon")?.innerHTML || ""}</span>
           <span>${label(b)}</span>
@@ -121,6 +148,15 @@
 
     const isSmartMtfOwner = await unlockSmartMtfForOwner();
     const isAccuracyOwner = await unlockAccuracyForOwner();
+
+    const isFibOwner = await unlockFibRetracementForOwner();
+    if (isFibOwner && !grid.querySelector("[data-more-fib-retracement]")) {
+      const fibTile = `<button type="button" class="cd-more-tile cd-more-fib-retracement" data-more-fib-retracement="1">
+        <span class="cd-more-icon">📐</span><span>Fib Retracement</span></button>`;
+      if (settingsTile) settingsTile.insertAdjacentHTML("beforebegin", fibTile);
+      else grid.insertAdjacentHTML("beforeend", fibTile);
+    }
+
     if (sheet.hidden) return;
 
     const settingsTile = grid.querySelector("[data-more-settings]");
@@ -160,6 +196,7 @@
     closeMore();
     if (tile.dataset.moreSmartMtf) { window.cdOpenSmartMtf?.(); }
     else if (tile.dataset.moreAccuracy) { window.cdOpenAccuracy?.(); }
+    else if (tile.dataset.moreFibRetracement) { window.cdOpenFibRetracement?.(); }
     else if (tile.dataset.moreUpgrade) { if (typeof window.cdOpenProStatus === "function") window.cdOpenProStatus(); }
     else if (tile.dataset.moreSettings) document.getElementById("topSettingsMenuButton")?.click();
     else if (tile.dataset.extLink) window.open(tile.dataset.extLink, "_blank", "noopener");
