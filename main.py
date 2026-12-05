@@ -1857,6 +1857,110 @@ def _breaking_score(item):
     return score, hits[:4]
 
 
+# --- Mood (bad news = red, good news = green) --------------------------------
+# Keyword guess at whether a story is bad (bearish) or good (bullish) for
+# prices. A headline word guess only — not a trade signal.
+_BEARISH_TERMS = ("crash", "crashes", "crashed", "flash crash", "plunge", "plunges", "plunged", "plummets", "collapse",
+    "collapses", "collapsed", "tumbles", "tumble", "slump", "slumps", "sinks", "slides", "dives", "tanks", "drops", "falls",
+    "fell", "decline", "declines", "selloff", "sell-off", "dump", "dumps", "bloodbath", "liquidation", "liquidations",
+    "liquidated", "margin call", "hack", "hacked", "exploit", "exploited", "drained", "stolen", "scam", "fraud",
+    "bankrupt", "bankruptcy", "insolvent", "halts withdrawals", "suspends withdrawals", "lawsuit", "sues", "charged",
+    "charges", "indicted", "arrested", "ban", "bans", "banned", "crackdown", "delist", "delists", "delisting",
+    "rejects", "rejected", "denies", "outflows", "rate hike", "hawkish", "depeg", "depegs", "war", "sanctions",
+    "tariff", "tariffs", "fear", "panic", "warning", "warns", "bearish", "losses", "loss", "lowest", "low",
+    "recession", "outage", "probe", "investigation", "downgrade", "capitulation", "struggles", "pressure")
+_BULLISH_TERMS = ("surge", "surges", "surged", "soar", "soars", "soared", "skyrockets", "rally", "rallies", "rallied",
+    "jumps", "jumped", "spikes", "climbs", "gains", "rebound", "rebounds", "recovers", "recovery", "record high",
+    "all-time high", "ath", "new high", "breakout", "breaks above", "inflows", "approves", "approved", "approval",
+    "rate cut", "dovish", "buys", "bought", "accumulates", "accumulation", "adoption", "adopts", "partnership",
+    "launches", "reserve", "strategic bitcoin reserve", "bullish", "greed", "upgrade", "wins", "victory",
+    "legal clarity", "dismissed", "drops lawsuit", "eases", "boost", "boosts", "optimism", "green light")
+_BEARISH_RE = re.compile(r"(?<![\w])(" + "|".join(re.escape(t) for t in sorted(_BEARISH_TERMS, key=len, reverse=True)) + r")(?![\w])", re.I)
+_BULLISH_RE = re.compile(r"(?<![\w])(" + "|".join(re.escape(t) for t in sorted(_BULLISH_TERMS, key=len, reverse=True)) + r")(?![\w])", re.I)
+
+
+def _news_mood(item):
+    title = item.get("title") or ""
+    summary = item.get("summary") or ""
+    bear = 2 * len(_BEARISH_RE.findall(title)) + len(_BEARISH_RE.findall(summary))
+    bull = 2 * len(_BULLISH_RE.findall(title)) + len(_BULLISH_RE.findall(summary))
+    if bear > bull:
+        return "bearish"
+    if bull > bear:
+        return "bullish"
+    return "neutral"
+
+
+# --- Hindi version of each story ---------------------------------------------
+# Machine translation (Google's free endpoint, MyMemory as fallback), cached
+# per story so each one is translated once. A story whose translation isn't
+# ready yet shows in English and picks up Hindi on a later refresh.
+_HI_CACHE = {}
+_HI_CACHE_MAX = 600
+_HI_LOCK = threading.Lock()
+
+
+def _translate_hi(text):
+    text = (text or "").strip()
+    if not text:
+        return ""
+    try:
+        r = requests.get("https://translate.googleapis.com/translate_a/single",
+                         params={"client": "gtx", "sl": "en", "tl": "hi", "dt": "t", "q": text}, timeout=5)
+        if r.ok and r.headers.get("content-type", "").startswith(("application/json", "text/javascript")):
+            parts = r.json()[0] or []
+            out = "".join(p[0] for p in parts if p and p[0])
+            if out.strip():
+                return out.strip()
+    except Exception:
+        pass
+    try:
+        r = requests.get("https://api.mymemory.translated.net/get",
+                         params={"q": text[:480], "langpair": "en|hi", "de": "amitkmrai21@gmail.com"}, timeout=6)
+        data = r.json() if r.ok else {}
+        out = html_lib.unescape(((data or {}).get("responseData") or {}).get("translatedText") or "")
+        if out.strip() and int((data or {}).get("responseStatus") or 0) == 200 and "MYMEMORY WARNING" not in out.upper():
+            return out.strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _hindi_for(item):
+    key = item["id"]
+    with _HI_LOCK:
+        hit = _HI_CACHE.get(key)
+    if hit:
+        return hit
+    title = _translate_hi(item.get("title"))
+    if not title:
+        return None
+    summary = _translate_hi((item.get("summary") or "")[:300])
+    result = {"title_hi": title, "summary_hi": summary}
+    with _HI_LOCK:
+        if len(_HI_CACHE) >= _HI_CACHE_MAX:
+            for old in list(_HI_CACHE)[: _HI_CACHE_MAX // 3]:
+                _HI_CACHE.pop(old, None)
+        _HI_CACHE[key] = result
+    return result
+
+
+def _attach_hindi(items, wait_seconds=8):
+    todo = [it for it in items if it["id"] not in _HI_CACHE]
+    if todo:
+        pool = ThreadPoolExecutor(max_workers=5)
+        futures = [pool.submit(_hindi_for, it) for it in todo]
+        try:
+            concurrent.futures.wait(futures, timeout=wait_seconds)
+        finally:
+            pool.shutdown(wait=False)
+    for it in items:
+        hi = _HI_CACHE.get(it["id"]) or {}
+        it["title_hi"] = hi.get("title_hi", "")
+        it["summary_hi"] = hi.get("summary_hi", "")
+    return items
+
+
 @app.get("/api/news/breaking")
 def breaking_news(authorization: str = Header(None)):
     """Owner only: biggest market-moving crypto headlines of the last 24h (keyword impact score)."""
@@ -1877,9 +1981,11 @@ def breaking_news(authorization: str = Header(None)):
             "id": item["id"], "title": item["title"], "summary": item.get("summary", ""),
             "url": item["url"], "source": item["source"], "site": item["site"], "image": item.get("image", ""),
             "published": published, "coins": item.get("coins", []), "score": score, "level": level, "tags": hits,
+            "mood": _news_mood(item),
         })
     picked.sort(key=lambda x: x["published"], reverse=True)
-    return {"items": picked[:BREAKING_LIMIT], "updated_at": data.get("updated_at", now), "stale": bool(data.get("stale"))}
+    picked = _attach_hindi(picked[:BREAKING_LIMIT])
+    return {"items": picked, "updated_at": data.get("updated_at", now), "stale": bool(data.get("stale"))}
 
 
 # ================= ALL COINS (MARKETS) =================
