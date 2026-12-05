@@ -1858,8 +1858,10 @@ def _breaking_score(item):
 
 
 @app.get("/api/news/breaking")
-def breaking_news():
-    """Biggest market-moving crypto headlines of the last 24h (keyword impact score)."""
+def breaking_news(authorization: str = Header(None)):
+    """Owner only: biggest market-moving crypto headlines of the last 24h (keyword impact score)."""
+    if _session_email(authorization) != "amitkmrai21@gmail.com":
+        raise HTTPException(status_code=403, detail="Unauthorized: Owner account only")
     data = news("en")
     now = int(time.time())
     picked = []

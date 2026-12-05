@@ -15,6 +15,7 @@
   box-shadow: 0 0 0 2px var(--bg);
 }
 .cd-bn-badge[hidden] { display: none; }
+.cd-bn-btn[hidden] { display: none !important; }
 @keyframes cdBnPulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: .65; } }
 @media (max-width: 420px) { .cd-bn-btn .cd-bn-label { display: none; } .cd-bn-btn { padding: 0 9px; } }
 @media (prefers-reduced-motion: reduce) { .cd-bn-btn.has-new .cd-bn-bolt { animation: none; } }

@@ -2,8 +2,11 @@
 // market-moving crypto headlines of the last 24h from GET /api/news/breaking,
 // each with its exact time in IST and how long ago it came. On opening the
 // app, and while it runs, a new big story pops up as a banner.
+// Owner only: the button stays hidden unless the signed-in account is the
+// owner, and the API itself checks the session server-side.
 (function breakingNews() {
   const POLL_MS = 2 * 60 * 1000;
+  const OWNER_EMAIL = "amitkmrai21@gmail.com";
   const POPUP_MAX_AGE_S = 6 * 3600;   // pop up only stories from the last 6h
   const SEEN_KEY = "cdBreakingSeen";
   const POPPED_KEY = "cdBreakingPopped";
@@ -152,8 +155,13 @@
 
   async function refresh() {
     try {
-      const res = await fetch("/api/news/breaking", { cache: "no-store" });
+      const session = await getSession();
+      const email = String(session?.user?.email || "").toLowerCase();
+      if (!session?.access_token || email !== OWNER_EMAIL) { lockOut(); return; }
+      const res = await fetch("/api/news/breaking", { cache: "no-store", headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (res.status === 401 || res.status === 403) { lockOut(); return; }
       if (!res.ok) throw new Error(String(res.status));
+      btn.hidden = false;
       const data = await res.json();
       items = Array.isArray(data.items) ? data.items : [];
       // Forget ids that dropped out of the 24h window.
@@ -169,7 +177,30 @@
     }
   }
 
-  btn.addEventListener("click", openPanel);
+  async function getSession() {
+    const until = Date.now() + 6000;
+    while (Date.now() < until) {
+      try {
+        const client = window.marketDockSupabase;
+        if (client?.auth) { const { data } = await client.auth.getSession(); return data?.session || null; }
+      } catch (e) { /* not ready yet */ }
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return null;
+  }
+
+  // Not the owner (or signed out): hide everything and drop the list.
+  function lockOut() {
+    items = [];
+    btn.hidden = true;
+    badge.hidden = true;
+    hideBanner();
+    if (panel && !panel.hidden) closePanel();
+  }
+
+  btn.addEventListener("click", () => { if (!btn.hidden) openPanel(); });
+  window.addEventListener("cd-user-changed", () => { lockOut(); refresh(); });
+  window.addEventListener("cd-auth-state", () => refresh());
   // Keep "x min pehle" fresh while the list is open.
   setInterval(() => {
     document.querySelectorAll(".cd-bn-ago[data-ts]").forEach((n) => { n.textContent = ago(Number(n.dataset.ts)); });
