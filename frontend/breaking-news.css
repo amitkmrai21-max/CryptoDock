@@ -1,10 +1,17 @@
 /* ---------- Breaking news (breaking-news.js) ---------- */
 .cd-bn-btn {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  margin-left: 10px; height: 30px; padding: 0 11px; border-radius: 999px;
+  height: 30px; padding: 0 11px; border-radius: 999px;
   border: 1px solid var(--border-strong); background: linear-gradient(180deg, var(--chrome-grad-1), var(--chrome-grad-2));
   color: var(--text); font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .3px; cursor: pointer;
-  align-self: center; white-space: nowrap;
+  white-space: nowrap;
+}
+/* Pinned to the far right of the header, above the LIVE marker. */
+.topbar .cd-bn-btn { position: absolute; top: 14px; right: 18px; z-index: 62; }
+.topbar .cd-upgrade-btn:not([hidden]) ~ .cd-bn-btn { right: 150px; }
+@media (max-width: 720px) {
+  .topbar .cd-bn-btn { top: 16px; right: 14px; }
+  .topbar .cd-upgrade-btn:not([hidden]) ~ .cd-bn-btn { right: 128px; }
 }
 .cd-bn-btn:hover { border-color: #f59e0b; }
 .cd-bn-btn .cd-bn-bolt { color: #f59e0b; font-size: 14px; line-height: 1; }
