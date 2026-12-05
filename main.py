@@ -1411,7 +1411,7 @@ except Exception:
 import xml.etree.ElementTree as element_tree
 from email.utils import parsedate_to_datetime
 
-NEWS_CACHE_SECONDS = 180
+NEWS_CACHE_SECONDS = 90
 NEWS_FEED_TIMEOUT_SECONDS = 10
 NEWS_IMAGE_TIMEOUT_SECONDS = 6
 NEWS_MAX_AGE_SECONDS = 7 * 24 * 3600
@@ -1961,6 +1961,141 @@ def _attach_hindi(items, wait_seconds=8):
     return items
 
 
+# --- Fast sources: Tree of Alpha feed + live price-shock alerts ---------------
+# RSS feeds trail TV/wire headlines by minutes. Tree of Alpha's public feed
+# carries wire headlines, key X accounts, exchange notices and blogs within
+# seconds, each with its own importance score; it's polled every 30s.
+# Price shocks: BTC/ETH 1m candles checked every 20s in the background, so a
+# sudden fall or jump shows up even before any headline exists.
+# Owner-only use. Check the feed's terms before showing it to paying users.
+FAST_NEWS_URL = "https://news.treeofalpha.com/api/news"
+FAST_NEWS_CACHE_SECONDS = 30
+FAST_NEWS_MIN_IMPORTANCE = 5.0
+_fast_news_cache = {"at": 0, "items": []}
+_fast_news_lock = threading.Lock()
+
+
+def _fast_news_items():
+    now = time.time()
+    if now - _fast_news_cache["at"] < FAST_NEWS_CACHE_SECONDS:
+        return _fast_news_cache["items"]
+    with _fast_news_lock:
+        if time.time() - _fast_news_cache["at"] < FAST_NEWS_CACHE_SECONDS:
+            return _fast_news_cache["items"]
+        items = []
+        try:
+            r = requests.get(FAST_NEWS_URL, params={"limit": 100}, timeout=8, headers=NEWS_HEADERS)
+            r.raise_for_status()
+            for x in r.json() or []:
+                title = re.sub(r"\s+", " ", str(x.get("en") or x.get("title") or "")).strip()
+                ts = int(float(x.get("time") or 0) / 1000)
+                if not title or not ts:
+                    continue
+                coins = []
+                for s in x.get("suggestions") or []:
+                    c = str((s or {}).get("coin") or "").upper()
+                    if c and c not in coins:
+                        coins.append(c)
+                src = str(x.get("sourceName") or x.get("source") or "Tree News")
+                if x.get("source") == "Twitter":
+                    m = re.match(r"^(.{1,60}?)\s*\(@(\w+)\)", title)
+                    src = f"X · @{m.group(2)}" if m else "X (Twitter)"
+                elif x.get("source") == "Terminal":
+                    src = "Wire headline"
+                items.append({
+                    "id": "tree-" + str(x.get("_id") or ts), "title": title[:400], "summary": "",
+                    "url": str(x.get("url") or "") or "https://news.treeofalpha.com/",
+                    "source": src, "site": "treeofalpha.com", "image": "",
+                    "published": ts, "coins": coins[:4], "importance": float(x.get("importance") or 0),
+                })
+            _fast_news_cache["items"] = items
+        except Exception as error:
+            print(f"[News] Fast feed unavailable: {error}")
+        _fast_news_cache["at"] = time.time()
+        return _fast_news_cache["items"]
+
+
+PRICE_SHOCK_RULES = {
+    # symbol: [(minutes, min % move)] — checked on Binance 1m candles
+    "BTCUSDT": [(2, 0.8), (5, 1.5), (15, 2.5)],
+    "ETHUSDT": [(2, 1.2), (5, 2.2), (15, 3.5)],
+}
+PRICE_SHOCK_KEEP_SECONDS = 3600
+PRICE_SHOCK_CHECK_SECONDS = 20
+_price_shocks = {}
+_price_shock_lock = threading.Lock()
+
+
+def _check_price_shocks():
+    now = int(time.time())
+    for symbol, rules in PRICE_SHOCK_RULES.items():
+        try:
+            r = requests.get(f"{BINANCE_BASE_URL}/api/v3/klines",
+                             params={"symbol": symbol, "interval": "1m", "limit": 17}, timeout=6)
+            r.raise_for_status()
+            k = r.json()
+            price = float(k[-1][4])
+        except Exception as error:
+            print(f"[News] Price-shock check failed ({symbol}): {error}")
+            continue
+        best = None
+        for minutes, need in rules:
+            if len(k) < minutes + 1:
+                continue
+            base = float(k[-(minutes + 1)][1])
+            if base <= 0:
+                continue
+            move = (price - base) / base * 100
+            if abs(move) >= need and (best is None or abs(move) / need > abs(best[1]) / best[2]):
+                best = (minutes, move, need)
+        if not best:
+            continue
+        minutes, move, _ = best
+        up = move > 0
+        coin = symbol.replace("USDT", "")
+        key = f"{coin}-{'up' if up else 'down'}-{now // 600}"
+        with _price_shock_lock:
+            old = _price_shocks.get(key)
+            if old and abs(old["move"]) >= abs(move):
+                continue
+            word, word_hi = ("jumps", "उछला") if up else ("falls", "गिरा")
+            p = f"${price:,.0f}" if price >= 100 else f"${price:,.2f}"
+            _price_shocks[key] = {
+                "id": f"shock-{key}", "move": move,
+                "title": f"PRICE ALERT: {coin} {word} {move:+.2f}% in {minutes} min, now {p}",
+                "title_hi": f"प्राइस अलर्ट: {coin} {minutes} मिनट में {abs(move):.2f}% {word_hi}, अभी {p}",
+                "summary": "Sudden move on Binance. A big headline may follow; check the news below.",
+                "summary_hi": "Binance पर अचानक बड़ी हलचल। बड़ी खबर पीछे से आ सकती है, नीचे की खबरें देखें।",
+                "url": f"https://www.binance.com/en/trade/{coin}_USDT", "source": "CryptoDock price alert",
+                "site": "binance.com", "image": "", "published": (old or {}).get("published", now),
+                "coins": [coin], "score": 10, "level": "breaking", "tags": ["price shock"],
+                "mood": "bullish" if up else "bearish", "kind": "price_shock",
+            }
+            for old_key in [kk for kk, v in _price_shocks.items() if now - v["published"] > PRICE_SHOCK_KEEP_SECONDS]:
+                _price_shocks.pop(old_key, None)
+
+
+def _price_shock_loop():
+    while True:
+        try:
+            _check_price_shocks()
+        except Exception as error:
+            print(f"[News] Price-shock loop error: {error}")
+        time.sleep(PRICE_SHOCK_CHECK_SECONDS)
+
+
+threading.Thread(target=_price_shock_loop, name="price-shock-watch", daemon=True).start()
+
+
+def _price_shock_items():
+    now = int(time.time())
+    with _price_shock_lock:
+        items = [dict(v) for v in _price_shocks.values() if now - v["published"] <= PRICE_SHOCK_KEEP_SECONDS]
+    for it in items:
+        it.pop("move", None)
+    return items
+
+
 @app.get("/api/news/breaking")
 def breaking_news(authorization: str = Header(None)):
     """Owner only: biggest market-moving crypto headlines of the last 24h (keyword impact score)."""
@@ -1983,9 +2118,28 @@ def breaking_news(authorization: str = Header(None)):
             "published": published, "coins": item.get("coins", []), "score": score, "level": level, "tags": hits,
             "mood": _news_mood(item),
         })
+    # Fast feed (wire / X / exchange notices): seconds behind, not minutes.
+    seen_titles = {re.sub(r"\W+", " ", it["title"].lower()).strip()[:80] for it in picked}
+    for item in _fast_news_items():
+        published = item["published"]
+        if now - published > BREAKING_WINDOW_SECONDS:
+            continue
+        score, hits = _breaking_score(item)
+        imp = item.get("importance", 0)
+        if imp < FAST_NEWS_MIN_IMPORTANCE and not (imp >= 3.5 and score >= 7):
+            continue
+        tkey = re.sub(r"\W+", " ", item["title"].lower()).strip()[:80]
+        if tkey in seen_titles:
+            continue
+        seen_titles.add(tkey)
+        fresh = now - published <= BREAKING_FRESH_SECONDS
+        level = "breaking" if fresh and (imp >= 6.5 or score >= 7) else ("high" if imp >= 5.5 or score >= 6 else "notable")
+        picked.append({**{k: v for k, v in item.items() if k != "importance"},
+                       "score": max(score, int(round(imp))), "level": level, "tags": hits, "mood": _news_mood(item)})
     picked.sort(key=lambda x: x["published"], reverse=True)
-    picked = _attach_hindi(picked[:BREAKING_LIMIT])
-    return {"items": picked, "updated_at": data.get("updated_at", now), "stale": bool(data.get("stale"))}
+    picked = _attach_hindi(picked[:BREAKING_LIMIT + 10])
+    shocks = sorted(_price_shock_items(), key=lambda x: x["published"], reverse=True)
+    return {"items": shocks + picked, "updated_at": now, "stale": bool(data.get("stale"))}
 
 
 # ================= ALL COINS (MARKETS) =================

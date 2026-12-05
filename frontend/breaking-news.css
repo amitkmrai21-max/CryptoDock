@@ -92,3 +92,8 @@ body[data-theme="light"] .mood-bullish h4 { color: #15803d; }
 .cd-bn-banner.mood-bearish b { color: #ef4444; }
 .cd-bn-banner.mood-bullish b { color: #22c55e; }
 .cd-bn-banner-hi { display: block; margin-top: 2px; font-size: 12.5px; opacity: .9; }
+
+/* Price-shock alerts */
+.cd-bn-item.lvl-breaking.mood-bearish .cd-bn-level, .cd-bn-item.lvl-breaking.mood-bullish .cd-bn-level { font-weight: 900; }
+.cd-bn-banner .cd-bn-banner-ico { animation: cdBnPulse 1.3s ease-in-out 3; }
+@media (prefers-reduced-motion: reduce) { .cd-bn-banner .cd-bn-banner-ico { animation: none; } }

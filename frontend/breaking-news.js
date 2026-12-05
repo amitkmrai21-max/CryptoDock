@@ -5,7 +5,7 @@
 // Owner only: the button stays hidden unless the signed-in account is the
 // owner, and the API itself checks the session server-side.
 (function breakingNews() {
-  const POLL_MS = 2 * 60 * 1000;
+  const POLL_MS = 30 * 1000;   // fast feed + price alerts: check every 30s
   const OWNER_EMAIL = "amitkmrai21@gmail.com";
   const POPUP_MAX_AGE_S = 6 * 3600;   // pop up only stories from the last 6h
   const SEEN_KEY = "cdBreakingSeen";
@@ -56,7 +56,7 @@
     return `<a class="cd-bn-item lvl-${esc(it.level)} mood-${mood}${isNew ? " is-new" : ""}" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
         <div class="cd-bn-top">
           ${MOOD[mood] ? `<span class="cd-bn-mood">${esc(MOOD[mood])}</span>` : ""}
-          <span class="cd-bn-level">${esc(LEVEL[it.level] || "NEWS")}</span>
+          <span class="cd-bn-level">${esc(it.kind === "price_shock" ? "🚨 PRICE ALERT" : (LEVEL[it.level] || "NEWS"))}</span>
           ${(it.coins || []).slice(0, 3).map((c) => `<span class="cd-bn-coin">${esc(c)}</span>`).join("")}
           ${isNew ? `<span class="cd-bn-newdot">NEW</span>` : ""}
         </div>
@@ -85,7 +85,7 @@
           <button type="button" class="cd-bn-close" aria-label="Close">✕</button>
         </div>
         <div class="cd-bn-list" id="cdBnList"></div>
-        <p class="cd-bn-note">Pichhle 24 ghante ki sabse badi crypto khabrein. 🔴 Red = buri khabar (girne ka dar), 🟢 Green = achhi khabar. Hindi machine translation hai. Khabar trade signal nahi hai.</p>
+        <p class="cd-bn-note">🚨 Price alert = BTC/ETH achanak gira ya uchhla (khabar se pehle bhi aa sakta hai). Wire headlines, X aur exchange notices seconds mein aate hain. Pichhle 24 ghante ki sabse badi crypto khabrein. 🔴 Red = buri khabar (girne ka dar), 🟢 Green = achhi khabar. Hindi machine translation hai. Khabar trade signal nahi hai.</p>
       </div>`;
     document.body.appendChild(panel);
     panel.addEventListener("click", (e) => { if (e.target === panel || e.target.closest(".cd-bn-close")) closePanel(); });
@@ -98,7 +98,7 @@
     list.innerHTML = items.length ? items.map(row).join("")
       : `<div class="cd-bn-empty">Abhi koi badi market-moving khabar nahi hai. Nayi aate hi yahan dikhegi.</div>`;
     const up = panel.querySelector("#cdBnUpdated");
-    up.textContent = `Updated ${istFmt.format(new Date())} IST · har 2 min refresh`;
+    up.textContent = `Updated ${istFmt.format(new Date())} IST · har 30 sec refresh`;
   }
 
   function openPanel() {
@@ -135,7 +135,7 @@
       });
     }
     banner.className = `cd-bn-banner lvl-${it.level} mood-${moodOf(it)}`;
-    banner.innerHTML = `<span class="cd-bn-banner-ico">⚡</span>
+    banner.innerHTML = `<span class="cd-bn-banner-ico">${it.kind === "price_shock" ? "🚨" : "⚡"}</span>
       <div class="cd-bn-banner-body">
         <b>${esc(LEVEL[it.level] || "NEWS")} · ${esc(ist(it.published))} · ${esc(ago(it.published))}</b>
         <span>${esc(it.title)}</span>
@@ -144,7 +144,7 @@
       <button type="button" class="cd-bn-banner-x" aria-label="Dismiss">✕</button>`;
     requestAnimationFrame(() => banner.classList.add("is-shown"));
     if (bannerTimer) clearTimeout(bannerTimer);
-    bannerTimer = setTimeout(hideBanner, 12000);
+    bannerTimer = setTimeout(hideBanner, it.kind === "price_shock" ? 25000 : 12000);
   }
 
   function welcomeOpen() {
@@ -158,7 +158,7 @@
     const fresh = items.filter((it) => !popped.has(it.id) && !seen.has(it.id) && now - it.published <= POPUP_MAX_AGE_S
       && (it.level === "breaking" || it.level === "high"));
     if (!fresh.length) return;
-    const top = fresh.sort((a, b) => b.published - a.published)[0];
+    const top = fresh.sort((a, b) => ((b.kind === "price_shock") - (a.kind === "price_shock")) || (b.published - a.published))[0];
     fresh.forEach((it) => popped.add(it.id));
     save(POPPED_KEY, popped);
     showBanner(top);
