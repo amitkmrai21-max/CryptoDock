@@ -1811,6 +1811,75 @@ def news(lang: str = "en"):
         return data
 
 
+# ================= BREAKING NEWS (header ⚡ button) =================
+# Picks the market-moving stories out of the English news list: policy and
+# rate decisions, ETF / regulator rulings, hacks, liquidations, big crashes
+# or rallies, exchange trouble. Each story gets an impact score from the
+# words in its headline/summary; only recent, high-scoring stories show.
+# Keyword scoring only — a big headline is not a trade signal.
+BREAKING_WINDOW_SECONDS = 24 * 3600
+BREAKING_FRESH_SECONDS = 2 * 3600
+BREAKING_MIN_SCORE = 4
+BREAKING_LIMIT = 15
+_BREAKING_TERMS = (
+    # (weight, words) — matched as whole words / phrases, case-insensitive
+    (4, ("breaking", "just in", "flash crash", "hacked", "hack", "exploit", "exploited", "drained",
+         "bankrupt", "bankruptcy", "insolvent", "halts withdrawals", "suspends withdrawals",
+         "rate cut", "rate hike", "fomc", "emergency", "strategic bitcoin reserve", "strategic reserve",
+         "etf approval", "approves etf", "etf approved", "etf rejected", "rejects etf", "delisting", "delists",
+         "arrested", "indicted", "crackdown", "ban on crypto", "bans crypto")),
+    (3, ("sec", "federal reserve", "fed", "powell", "cpi", "inflation", "jobs report", "nonfarm", "tariff", "tariffs",
+         "liquidation", "liquidations", "liquidated", "crash", "crashes", "plunge", "plunges", "plummets", "tumbles",
+         "surge", "surges", "soars", "skyrockets", "rallies", "all-time high", "record high", "new high",
+         "lawsuit", "sues", "charges", "regulation", "regulator", "executive order", "white house", "trump",
+         "blackrock", "outage", "depeg", "depegs", "war", "sanctions", "treasury", "rbi", "tax")),
+    (2, ("etf", "inflows", "outflows", "billion", "whale", "selloff", "sell-off", "dump", "pump", "short squeeze",
+         "breaks", "breakout", "drops", "falls", "jumps", "spikes", "warning", "approve", "approves", "ruling",
+         "binance", "coinbase", "tether", "microstrategy", "strategy buys", "saylor", "halving", "upgrade", "hard fork")),
+)
+_BREAKING_RES = [(w, re.compile(r"(?<![\w])(" + "|".join(re.escape(t) for t in terms) + r")(?![\w])", re.I))
+                 for w, terms in _BREAKING_TERMS]
+
+
+def _breaking_score(item):
+    title = item.get("title") or ""
+    text = f"{title} {item.get('summary') or ''}"
+    score, hits = 0, []
+    for weight, pattern in _BREAKING_RES:
+        title_hits = {m.group(1).lower() for m in pattern.finditer(title)}
+        text_hits = {m.group(1).lower() for m in pattern.finditer(text)} - title_hits
+        # Headline words count fully, summary-only words count half.
+        score += weight * len(title_hits) + (weight * len(text_hits)) // 2
+        hits.extend(sorted(title_hits))
+    coins = item.get("coins") or []
+    if "BTC" in coins or "ETH" in coins:
+        score += 1
+    return score, hits[:4]
+
+
+@app.get("/api/news/breaking")
+def breaking_news():
+    """Biggest market-moving crypto headlines of the last 24h (keyword impact score)."""
+    data = news("en")
+    now = int(time.time())
+    picked = []
+    for item in data.get("items", []):
+        published = item.get("published") or 0
+        if not published or now - published > BREAKING_WINDOW_SECONDS:
+            continue
+        score, hits = _breaking_score(item)
+        if score < BREAKING_MIN_SCORE:
+            continue
+        level = "breaking" if (now - published <= BREAKING_FRESH_SECONDS and score >= 7) else ("high" if score >= 6 else "notable")
+        picked.append({
+            "id": item["id"], "title": item["title"], "summary": item.get("summary", ""),
+            "url": item["url"], "source": item["source"], "site": item["site"], "image": item.get("image", ""),
+            "published": published, "coins": item.get("coins", []), "score": score, "level": level, "tags": hits,
+        })
+    picked.sort(key=lambda x: x["published"], reverse=True)
+    return {"items": picked[:BREAKING_LIMIT], "updated_at": data.get("updated_at", now), "stale": bool(data.get("stale"))}
+
+
 # ================= ALL COINS (MARKETS) =================
 # Every coin Binance trades against USDT on spot, with 24h stats, plus the
 # USDT→INR rate so the app can show both $ and ₹. Shared caches keep this to
