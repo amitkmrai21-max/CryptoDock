@@ -56,6 +56,7 @@
     return `<a class="cd-bn-item lvl-${esc(it.level)} mood-${mood}${isNew ? " is-new" : ""}" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
         <div class="cd-bn-top">
           ${MOOD[mood] ? `<span class="cd-bn-mood">${esc(MOOD[mood])}</span>` : ""}
+          ${typeof it.btc_move === "number" ? `<span class="cd-bn-react">BTC ${it.btc_move >= 0 ? "+" : ""}${it.btc_move.toFixed(2)}% baad mein</span>` : ""}
           <span class="cd-bn-level">${esc(it.kind === "price_shock" ? "🚨 PRICE ALERT" : (LEVEL[it.level] || "NEWS"))}</span>
           ${(it.coins || []).slice(0, 3).map((c) => `<span class="cd-bn-coin">${esc(c)}</span>`).join("")}
           ${isNew ? `<span class="cd-bn-newdot">NEW</span>` : ""}
@@ -85,7 +86,6 @@
           <button type="button" class="cd-bn-close" aria-label="Close">✕</button>
         </div>
         <div class="cd-bn-list" id="cdBnList"></div>
-        <p class="cd-bn-note">🚨 Price alert = BTC/ETH achanak gira ya uchhla (khabar se pehle bhi aa sakta hai). Wire headlines, X aur exchange notices seconds mein aate hain. Pichhle 24 ghante ki sabse badi crypto khabrein. 🔴 Red = buri khabar (girne ka dar), 🟢 Green = achhi khabar. Hindi machine translation hai. Khabar trade signal nahi hai.</p>
       </div>`;
     document.body.appendChild(panel);
     panel.addEventListener("click", (e) => { if (e.target === panel || e.target.closest(".cd-bn-close")) closePanel(); });

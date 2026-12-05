@@ -2096,6 +2096,46 @@ def _price_shock_items():
     return items
 
 
+# --- Every story red or green -------------------------------------------------
+# When the headline words don't say good or bad, the story is coloured by how
+# BTC actually moved in the 15 min after it came out (or since, if newer).
+# Market reaction only — not a prediction or a trade signal.
+_btc_1m_cache = {"at": 0, "rows": []}
+_btc_1m_lock = threading.Lock()
+
+
+def _btc_1m_rows():
+    if time.time() - _btc_1m_cache["at"] < 60:
+        return _btc_1m_cache["rows"]
+    with _btc_1m_lock:
+        if time.time() - _btc_1m_cache["at"] < 60:
+            return _btc_1m_cache["rows"]
+        try:
+            r = requests.get(f"{BINANCE_BASE_URL}/api/v3/klines",
+                             params={"symbol": "BTCUSDT", "interval": "1m", "limit": 1000}, timeout=6)
+            r.raise_for_status()
+            _btc_1m_cache["rows"] = [(int(k[0]) // 1000, float(k[1]), float(k[4])) for k in r.json()]
+        except Exception as error:
+            print(f"[News] BTC reaction candles unavailable: {error}")
+        _btc_1m_cache["at"] = time.time()
+        return _btc_1m_cache["rows"]
+
+
+def _reaction_mood(published):
+    rows = _btc_1m_rows()
+    if not rows or not published or published < rows[0][0]:
+        return None, None
+    start = next((r for r in rows if r[0] + 60 > published), None)
+    if not start:
+        return None, None
+    end_ts = published + 15 * 60
+    after = [r for r in rows if start[0] <= r[0] <= end_ts]
+    if not after:
+        return None, None
+    move = (after[-1][2] - start[1]) / start[1] * 100
+    return ("bullish" if move >= 0 else "bearish"), round(move, 2)
+
+
 @app.get("/api/news/breaking")
 def breaking_news(authorization: str = Header(None)):
     """Owner only: biggest market-moving crypto headlines of the last 24h (keyword impact score)."""
@@ -2137,7 +2177,14 @@ def breaking_news(authorization: str = Header(None)):
         picked.append({**{k: v for k, v in item.items() if k != "importance"},
                        "score": max(score, int(round(imp))), "level": level, "tags": hits, "mood": _news_mood(item)})
     picked.sort(key=lambda x: x["published"], reverse=True)
-    picked = _attach_hindi(picked[:BREAKING_LIMIT + 10])
+    picked = picked[:BREAKING_LIMIT + 10]
+    for it in picked:
+        if it.get("mood") not in ("bearish", "bullish"):
+            mood, move = _reaction_mood(it["published"])
+            it["mood"] = mood or "neutral"
+            if move is not None:
+                it["btc_move"] = move
+    picked = _attach_hindi(picked)
     shocks = sorted(_price_shock_items(), key=lambda x: x["published"], reverse=True)
     return {"items": shocks + picked, "updated_at": now, "stale": bool(data.get("stale"))}
 
