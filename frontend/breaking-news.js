@@ -38,6 +38,9 @@
     return `${Math.floor(s / 86400)} din pehle`;
   }
   const LEVEL = { breaking: "BREAKING", high: "BIG NEWS", notable: "IMPORTANT" };
+  // Bad news for prices = red, good news = green (keyword guess from the server).
+  const MOOD = { bearish: "🔴 BURI KHABAR · मंदी", bullish: "🟢 ACHHI KHABAR · तेजी" };
+  const moodOf = (it) => (it.mood === "bearish" || it.mood === "bullish") ? it.mood : "neutral";
 
   function updateBadge() {
     const n = items.filter((it) => !seen.has(it.id)).length;
@@ -49,14 +52,21 @@
 
   function row(it) {
     const isNew = !seen.has(it.id);
-    return `<a class="cd-bn-item lvl-${esc(it.level)}${isNew ? " is-new" : ""}" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
+    const mood = moodOf(it);
+    return `<a class="cd-bn-item lvl-${esc(it.level)} mood-${mood}${isNew ? " is-new" : ""}" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">
         <div class="cd-bn-top">
+          ${MOOD[mood] ? `<span class="cd-bn-mood">${esc(MOOD[mood])}</span>` : ""}
           <span class="cd-bn-level">${esc(LEVEL[it.level] || "NEWS")}</span>
           ${(it.coins || []).slice(0, 3).map((c) => `<span class="cd-bn-coin">${esc(c)}</span>`).join("")}
           ${isNew ? `<span class="cd-bn-newdot">NEW</span>` : ""}
         </div>
         <h4>${esc(it.title)}</h4>
         ${it.summary ? `<p>${esc(it.summary)}</p>` : ""}
+        ${it.title_hi ? `<div class="cd-bn-hi" lang="hi">
+          <span class="cd-bn-hi-tag">हिंदी</span>
+          <h5>${esc(it.title_hi)}</h5>
+          ${it.summary_hi ? `<p>${esc(it.summary_hi)}</p>` : ""}
+        </div>` : `<div class="cd-bn-hi is-pending" lang="hi"><span class="cd-bn-hi-tag">हिंदी</span> अनुवाद अगले refresh में आएगा…</div>`}
         <div class="cd-bn-meta">
           <span class="cd-bn-time">🕒 ${esc(ist(it.published))}</span>
           <span class="cd-bn-ago" data-ts="${it.published}">${esc(ago(it.published))}</span>
@@ -75,7 +85,7 @@
           <button type="button" class="cd-bn-close" aria-label="Close">✕</button>
         </div>
         <div class="cd-bn-list" id="cdBnList"></div>
-        <p class="cd-bn-note">Pichhle 24 ghante ki sabse badi crypto khabrein, publishers ki apni feed se. Khabar trade signal nahi hai.</p>
+        <p class="cd-bn-note">Pichhle 24 ghante ki sabse badi crypto khabrein. 🔴 Red = buri khabar (girne ka dar), 🟢 Green = achhi khabar. Hindi machine translation hai. Khabar trade signal nahi hai.</p>
       </div>`;
     document.body.appendChild(panel);
     panel.addEventListener("click", (e) => { if (e.target === panel || e.target.closest(".cd-bn-close")) closePanel(); });
@@ -124,11 +134,12 @@
         openPanel();
       });
     }
-    banner.className = `cd-bn-banner lvl-${it.level}`;
+    banner.className = `cd-bn-banner lvl-${it.level} mood-${moodOf(it)}`;
     banner.innerHTML = `<span class="cd-bn-banner-ico">⚡</span>
       <div class="cd-bn-banner-body">
         <b>${esc(LEVEL[it.level] || "NEWS")} · ${esc(ist(it.published))} · ${esc(ago(it.published))}</b>
         <span>${esc(it.title)}</span>
+        ${it.title_hi ? `<span class="cd-bn-banner-hi" lang="hi">${esc(it.title_hi)}</span>` : ""}
       </div>
       <button type="button" class="cd-bn-banner-x" aria-label="Dismiss">✕</button>`;
     requestAnimationFrame(() => banner.classList.add("is-shown"));
